@@ -93,8 +93,14 @@ public partial class MainWindow : Window, IUiHost
             }
             else if (_options.SelfTest == "start")
             {
+                // The launching path ("Start and open"): in a dry run it only shows the command and writes nothing.
                 _vm.PrepareStartSelfTest();
-                await _vm.StartCommand.ExecuteAsync(null);
+                await _vm.StartAndOpenCommand.ExecuteAsync(null);
+            }
+            else if (_options.SelfTest == "activate")
+            {
+                // The plain "Start": a status change only, written for real even in a dry run (like Mark done).
+                _vm.ActivateSelfTest();
             }
             else if (_options.SelfTest == "mail")
             {

@@ -24,7 +24,9 @@ for each task where it stands and what the next step is.
   still shows under *Day-end records*; "Use the summary again" hands it back to the summary.
 - **Reopening sessions.** On the next day, tick the tasks on *Active* ("Select all closed" ticks every one that is not
   running) and press "Open selected": Windows Terminal opens each session again in its own folder, four to a tab in a 2×2
-  grid or one tab each.
+  grid or one tab each. A ticked task marked "No session" gets a new one in the same launch;
+  "Select all closed" never ticks those. "Open in", next to the layout on both pages, chooses where every launch lands:
+  a new window (the default), new tabs in the Windows Terminal window you used last, or splits of its focused pane.
 - **Opening the working folder.** Each row on *Active*, and its detail panel, has an "Open folder" button that opens the
   task's working folder in File Explorer. It is disabled, with the reason in its tooltip, when the task has no folder or
   the folder no longer exists.
@@ -41,16 +43,21 @@ for each task where it stands and what the next step is.
   folder. A task added by hand gets the button only once a mail thread has been attached to it.
 - **Adding tasks by hand.** "Add task" takes a title and, optionally, a ticket, category, brand, working folder and
   description.
-- **Starting work.** Select a task under *To start*, pick a working folder and a tool, and press "Start": the app writes
-  the task brief to `tasks\<id>.brief.md` and opens a new session in that folder in Windows Terminal. A Claude Code
-  session also gets access to the brief's folder and the task's Mission folder. By default the session waits for your
-  instructions; with "Read the task brief and begin right after Start" turned on, it starts on the brief at once.
+- **Starting work.** Tick tasks under *To start* (or just select one). Each task keeps its own working folder and tool:
+  pick them under the list while the task is selected, and they are saved in its file. "Start" only moves the tasks to
+  *Active*, marked "No session": no terminal opens. "Start and open" also opens a new session for each of them, all
+  in one Windows Terminal launch in the chosen layout (2×2 grid or one tab each); a task that cannot be opened (no
+  folder, a missing folder, …) stays where it is and the status line names it with the reason. On *Active*, a task
+  without a session shows its folder and tool in its detail panel, and "Open selected" opens a new session for it. For
+  every new session the app writes the task brief to `tasks\<id>.brief.md`; a Claude Code session also gets access to the
+  brief's folder and the task's Mission folder. By default the session waits for your instructions; with "New sessions
+  read the task brief and begin" turned on, it starts on the brief at once.
 
 ![To start, with the Mission folder of the selected task](docs/images/to-start.en.png)
 
 ### Agent tools
 
-| Tool | List sessions | Detect running | Reopen (resume) | Start with a prompt | Preset session ID |
+| Tool | List sessions | Detect running | Reopen (resume) | New session with a prompt | Preset session ID |
 |---|---|---|---|---|---|
 | Claude Code | yes | yes | yes | yes | yes |
 | Codex (CLI) | yes | no | yes | yes | no |
@@ -61,9 +68,10 @@ for each task where it stands and what the next step is.
   folders, whichever tool a session uses.
 - **Codex** keeps no record of whether a session is open, so the board shows its sessions as "Unknown", "Select all
   closed" skips them, and a day-end record includes the Codex CLI sessions active in the last 24 hours.
-- **Codex and Antigravity** cannot be given a session ID up front, so after "Start" the app looks for the new session
-  for about 60 seconds. If it does not find one, the task stays under To start, and the next day-end record attaches the
-  session by its ticket number when the session names it.
+- **Codex and Antigravity** cannot be given a session ID up front, so after opening a new session the app looks for it
+  in the task's folder for about 60 seconds. If it does not find one, or another task of the same launch uses the same
+  tool and folder (then the sessions cannot be told apart), the task is active without a session, and the next day-end
+  record attaches the session by its ticket number when the session names it.
 - **OpenCode** is only detected: it was not installed where this was built, so its commands are not verified and nothing
   else is offered.
 
@@ -93,8 +101,9 @@ dotnet build -c Release
 dotnet test -c Release
 ```
 
-Try it on the invented demo data first ([demo/README.md](demo/README.md)). `--dry-run` makes "Open selected" and "Start"
-show the command they would run instead of opening anything:
+Try it on the invented demo data first ([demo/README.md](demo/README.md)). `--dry-run` makes "Open selected" and "Start
+and open" show the command they would run instead of opening anything (they change no task then); everything else,
+"Start" included, still writes:
 
 ```powershell
 dotnet run --project src\AgentBoard.App -c Release -- --root demo\data --dry-run
@@ -124,7 +133,7 @@ The setup wizard asks, step by step:
 2. **Data folder**: where tasks, records and Mission folders live (suggested: `Documents\AgentBoard`). A folder that
    already holds data is used as it is.
 3. **Claude Code**: checks that it is installed and signed in (it only runs `claude --version` and `claude auth status`).
-4. **Agent tools**: which tools sessions may use, and the default one for Start.
+4. **Agent tools**: which tools sessions may use, and the default one for new sessions.
 5. **Terminal**: finds Windows Terminal and PowerShell, and which PowerShell the sessions use.
 6. **Mail** (optional): the Gmail search and how many days back; checks the connector.
 7. **Ticket numbers** (optional): a regular expression for your ticket numbers, with a test box.
@@ -167,9 +176,10 @@ folder takes about half a minute to a minute per mail.
 - **Tested on one setup.** It was developed and tested on Windows 11 with PowerShell 7. Windows 10 and sessions run
   in Windows PowerShell without PowerShell 7 have not been tried in real use.
 - **Codex and Antigravity commands come from their `--help`.** Reopening uses `codex resume <id>` and
-  `agy --conversation <id>`, starting uses `codex "<prompt>"` and `agy -i "<prompt>"`, as their help describes. Other
-  versions of those tools may differ.
-- **Start needs a data folder path without spaces, quotes or semicolons.** The app warns about such a folder in setup.
+  `agy --conversation <id>`, a new session uses `codex "<prompt>"` and `agy -i "<prompt>"`, as their help describes.
+  Other versions of those tools may differ.
+- **New sessions for tasks need a data folder path without spaces, quotes or semicolons.** The app warns about such a
+  folder in setup. "Start" alone (status only) works with any data folder.
 - **This is the first public version.** Expect rough edges; issues are welcome.
 
 ## Development

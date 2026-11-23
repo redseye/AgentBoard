@@ -147,6 +147,9 @@ public class ParityTests(ITestOutputHelper output)
         var noCwd = PmTask.Create("XY99999902", "mail", "pending");
         b.Store.Save(noCwd);
         b.Task("G1", "active", "2026-11-10 09:00", "some-session", work);
+        // Active without a session (started on the board) gets a new one too; done does not.
+        b.Task("XY99999909", "active", "2026-11-11 09:00", null, work);
+        b.Task("XY99999910", "done", "2026-11-11 09:00", null, work);
         // Mission folders: a valid one that exists, one in another case, one whose folder is missing, and
         // fields of other shapes, which both sides must ignore.
         b.Temp.Dir("root", "Mission", "WEB_ACM", "PRO3");
@@ -167,7 +170,7 @@ public class ParityTests(ITestOutputHelper output)
         var cases = new (string Id, string? Cwd)[]
         {
             ("XY99999901", work), ("XY99999901", work + "\\"), ("XY99999901", null), ("XY99999901", Path.Combine(work, "gone")),
-            ("XY99999902", null), ("G1", work), ("NOPE", work),
+            ("XY99999902", null), ("G1", work), ("NOPE", work), ("XY99999909", null), ("XY99999909", work), ("XY99999910", null),
             ("XY99999903", null), ("XY99999904", null), ("XY99999905", null), ("XY99999906", null), ("XY99999907", null), ("XY99999908", null),
         };
         // Both modes: without settings.json (the session only opens) and with "autoStartBrief": true (it gets the brief as its prompt).
@@ -192,6 +195,7 @@ public class ParityTests(ITestOutputHelper output)
         }
         Assert.False(File.Exists(Path.Combine(b.Root, "tasks", "XY99999901.brief.md")));
         Assert.Equal("pending", b.Store.Load("XY99999901")!.Status);
+        Assert.Null(b.Store.Load("XY99999909")!.Session);
     }
 
     const string LoadPrelude = "$ErrorActionPreference='Stop'; . (Join-Path $env:AGENTBOARD_SCRIPTS 'common.ps1'); . (Join-Path $env:AGENTBOARD_SCRIPTS 'tasks.ps1'); ";

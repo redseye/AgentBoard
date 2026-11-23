@@ -624,11 +624,11 @@ public class MissionViewModelTests
         Assert.Equal([mission], opener.Opened);
         Assert.True(vm.StatusIsError);
 
-        // 開工 in waiting mode (not a dry run; the launcher only records) names the Mission folder.
+        // 開工並開啟 in waiting mode (not a dry run; the launcher only records): the session may read the Mission folder, and the brief names it.
         vm.SelectById("pending", task.Id);
-        await vm.StartCommand.ExecuteAsync(null);
+        await vm.StartAndOpenCommand.ExecuteAsync(null);
         Assert.Contains($" {mission} --session-id ", Assert.Single(terminal.Described));
-        Assert.Equal(@"已開啟「任務」的工作階段，等您下指令；任務說明在 tasks\QA00000301.brief.md，Mission 資料夾在 Mission\WEB_ACM\PRO1", vm.StatusText);
+        Assert.Equal(@"已開啟 1 個新的工作階段；新的工作階段會等您下指令，任務說明在 tasks\<任務編號>.brief.md", vm.StatusText);
         Assert.Contains(mission, File.ReadAllText(Path.Combine(root.Path, "tasks", "QA00000301.brief.md")));
         Assert.True(new ActiveRow(store.Load(task.Id)!, "Claude Code", Strings.Load(), () => { }, mission).Mission.HasMission);
     }

@@ -132,6 +132,7 @@ public sealed partial class MainViewModel
         Ticket.Example = _settings.TicketExample;
         Ticket.Test = "";
         LoadShell();
+        OpenIn = _settings.OpenIn;
         Categories.Load(_svc.Root);
         _formSnapshot = FormSnapshot();
         // From now on turning the switch on checks the connector at once.
@@ -344,6 +345,32 @@ public sealed partial class MainViewModel
         _paneShell = TerminalShell.Resolve(_settings.Shell, ShellOnPath);
         ShellMissingText = _paneShell is null ? ShellMissingFor(_settings.Shell) : null;
         UpdateButtons();
+    }
+
+    // ------------------------------------------------------------------ where launches open (next to the layout on Active and To start)
+
+    /// <summary>
+    /// The "openIn" setting: a new window, the last used window, or its focused pane. It is chosen on the board, not in the
+    /// settings form, and saved to settings.json as soon as it changes, so the settings page never counts it as unsaved.
+    /// </summary>
+    [ObservableProperty] private string _openIn = TerminalOpenIn.New;
+
+    public bool OpenInNew { get => OpenIn == TerminalOpenIn.New; set { if (value) OpenIn = TerminalOpenIn.New; } }
+    public bool OpenInWindow { get => OpenIn == TerminalOpenIn.Window; set { if (value) OpenIn = TerminalOpenIn.Window; } }
+    public bool OpenInPane { get => OpenIn == TerminalOpenIn.Pane; set { if (value) OpenIn = TerminalOpenIn.Pane; } }
+
+    /// <summary>The layout does not apply when every new pane splits the focused one.</summary>
+    public bool CanChooseLayout => OpenIn != TerminalOpenIn.Pane;
+
+    partial void OnOpenInChanged(string value)
+    {
+        foreach (var name in new[] { nameof(OpenInNew), nameof(OpenInWindow), nameof(OpenInPane), nameof(CanChooseLayout) }) OnPropertyChanged(name);
+        if (value == _settings.OpenIn) return;
+        // It applies at once, also when it cannot be saved; a file that could not be read at start is never overwritten.
+        _settings.OpenIn = value;
+        if (_settings.LoadError is not null && File.Exists(SettingsPath)) { SetStatus(_s.Get("fileRefused.settings"), true); return; }
+        try { _settings.Save(_svc.Root, ConfigFiles.SettingsAbout(_s, Guide)); }
+        catch (Exception ex) { SetStatus(_s.Format("settingsSaveFailed", PmJson.ShortReason(ex)), true); }
     }
 
     // ------------------------------------------------------------------ mail readiness

@@ -153,7 +153,7 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private RecordRow? _selectedRecord;
     [ObservableProperty] private string _recordsSubtitle = "";
     [ObservableProperty] private bool _canAddTask;
-    /// <summary>The settings page's switch for handing a started session its brief (saved with the other settings).</summary>
+    /// <summary>The settings page's switch for handing every new session of a task its brief (saved with the other settings).</summary>
     [ObservableProperty] private bool _autoStartBrief;
     [ObservableProperty] private PendingRow? _selectedPending;
     [ObservableProperty] private DoneRow? _selectedDone;
@@ -179,7 +179,9 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _canDoneActive;
     [ObservableProperty] private bool _canSave;
     [ObservableProperty] private bool _canMail;
+    /// <summary>"Start" (status only) needs a ticked or selected pending task; "Start and open" also the launch guards.</summary>
     [ObservableProperty] private bool _canStart;
+    [ObservableProperty] private bool _canStartOpen;
     [ObservableProperty] private bool _canDonePending;
     [ObservableProperty] private bool _canPickFolder;
     [ObservableProperty] private bool _canRestore;
@@ -206,6 +208,7 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(IsRecordsPage));
         // The records are read from disk whenever their page is opened (a save may have added one meanwhile).
         if (value == RecordsTab) LoadRecords();
+        SeedChoices();
     }
 
     public bool HasRecords => Records.Count > 0;
@@ -231,6 +234,7 @@ public sealed partial class MainViewModel : ObservableObject
     partial void OnSelectedActiveChanged(ActiveRow? value)
     {
         OnPropertyChanged(nameof(HasActiveSelection));
+        SeedChoices();
         UpdateButtons();
     }
     partial void OnSelectedDoneChanged(DoneRow? value)
@@ -239,15 +243,99 @@ public sealed partial class MainViewModel : ObservableObject
         UpdateButtons();
     }
     partial void OnFolderTextChanged(string? value) => UpdateButtons();
-    partial void OnStartToolChanged(ToolChoice? value) => UpdateButtons();
+
+    partial void OnStartToolChanged(ToolChoice? value)
+    {
+        // A tool picked for the task is kept in its file at once ("startTool"; the default tool is kept as no field).
+        if (!_seeding && value is not null && _choiceTask is { } task)
+        {
+            var tool = string.Equals(value.Id, _settings.EffectiveDefault(_detections), StringComparison.OrdinalIgnoreCase) ? "" : value.Id;
+            if (!string.Equals(tool, task.StartTool, StringComparison.OrdinalIgnoreCase)) UpdateTask(task, t => t.StartTool = tool);
+        }
+        UpdateButtons();
+    }
 
     partial void OnSelectedPendingChanged(PendingRow? value)
     {
-        FolderChoices.Clear();
-        if (value is not null) foreach (var f in BoardRules.FolderChoices(value.Task)) FolderChoices.Add(f);
-        FolderText = value?.Task.Cwd ?? "";
         OnPropertyChanged(nameof(HasPendingSelection));
+        SeedChoices();
         UpdateButtons();
+    }
+
+    // ------------------------------------------------------------------ the folder and tool of a task to open a new session for
+
+    PmTask? _choiceTask;
+    string _choiceFolder = "";
+    bool _seeding;
+
+    /// <summary>
+    /// The task whose folder and tool the folder box and tool list show (the same controls on both pages): the selected task
+    /// on To start, the selected task without a session on Active; none elsewhere.
+    /// </summary>
+    PmTask? ChoiceTarget => IsPendingPage ? SelectedPending?.Task : IsActivePage && SelectedActive is { State: RunState.NotOpened } row ? row.Task : null;
+
+    /// <summary>
+    /// Shows the folder and tool of the task <see cref="ChoiceTarget"/> names: its saved cwd (its candidates in the list) and its
+    /// startTool, else the default tool. A folder still being typed for the task shown before is saved first.
+    /// </summary>
+    void SeedChoices()
+    {
+        var task = ChoiceTarget;
+        if (ReferenceEquals(task, _choiceTask)) return;
+        SaveFolderChoice();
+        _seeding = true;
+        try
+        {
+            _choiceTask = task;
+            _choiceFolder = task?.Cwd ?? "";
+            FolderChoices.Clear();
+            if (task is not null) foreach (var f in BoardRules.FolderChoices(task)) FolderChoices.Add(f);
+            FolderText = _choiceFolder;
+            StartTool = ToolFor(task);
+        }
+        finally { _seeding = false; }
+        UpdateButtons();
+    }
+
+    /// <summary>
+    /// The folder typed or picked in the folder box goes into its task's file (cwd) once it differs from the saved one: when
+    /// another task is shown, before a start, a job or a reload, and when the window closes; never on every keystroke.
+    /// </summary>
+    void SaveFolderChoice()
+    {
+        var folder = (FolderText ?? "").Trim();
+        if (_choiceTask is not { } task || folder == _choiceFolder) return;
+        if (UpdateTask(task, t => t.Cwd = folder)) _choiceFolder = folder;
+    }
+
+    /// <summary>Re-reads a task file, changes it and saves it; the board's copy gets the change too. False (the status line says why) when it failed.</summary>
+    bool UpdateTask(PmTask task, Action<PmTask> change)
+    {
+        try
+        {
+            if (_svc.Store.Load(task.Id) is not { } saved)
+            {
+                SetStatus(_s.Format("choiceSaveFailed", _s.Reason(LaunchReasons.UnknownTask)), true);
+                return false;
+            }
+            change(saved);
+            _svc.Store.Save(saved);
+            change(task);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            SetStatus(_s.Format("choiceSaveFailed", PmJson.ShortReason(ex)), true);
+            return false;
+        }
+    }
+
+    /// <summary>The tool a task's new session starts with, as the tool list shows it: its startTool when that one is usable, else the default (null: no tool is usable).</summary>
+    ToolChoice? ToolFor(PmTask? task)
+    {
+        var effective = _settings.EffectiveDefault(_detections);
+        return StartTools.FirstOrDefault(t => task is not null && string.Equals(t.Id, task.StartTool, StringComparison.OrdinalIgnoreCase))
+            ?? StartTools.FirstOrDefault(t => t.Id == effective);
     }
 
     // ------------------------------------------------------------------ tools and settings
@@ -270,11 +358,15 @@ public sealed partial class MainViewModel : ObservableObject
         foreach (var p in _svc.Providers.All) ToolRows.Add(new ToolRow(p, DetectionOf(p.Id), _settings.For(p.Id), _s, OnToolRowChanged));
         ClaudeMissingText = ClaudeInstalled ? null : _s.Format("claudeMissing", DetectionOf(ToolIds.Claude).ProfilePath);
 
-        StartTools.Clear();
-        foreach (var d in _detections.Where(_settings.IsUsable)) StartTools.Add(new ToolChoice(d.Tool, ToolName(d.Tool)));
-        var effective = _settings.EffectiveDefault(_detections);
-        StartTool = StartTools.FirstOrDefault(t => t.Id == effective);
-        RebuildDefaultChoices(effective);
+        _seeding = true;
+        try
+        {
+            StartTools.Clear();
+            foreach (var d in _detections.Where(_settings.IsUsable)) StartTools.Add(new ToolChoice(d.Tool, ToolName(d.Tool)));
+            StartTool = ToolFor(_choiceTask);
+        }
+        finally { _seeding = false; }
+        RebuildDefaultChoices(_settings.EffectiveDefault(_detections));
         AutoStartBrief = _settings.AutoStartBrief;
     }
 
@@ -407,6 +499,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Reloads every task from disk, keeping ticks, the selected row of each list and an open note editor.</summary>
     public void Reload()
     {
+        SaveFolderChoice();
         // The board moves the selection itself here: the note editor's leave guard stays out of it.
         _reloading = true;
         try { ReloadLists(); }
@@ -418,7 +511,9 @@ public sealed partial class MainViewModel : ObservableObject
     {
         var all = _svc.Store.LoadAll();
         _running = RunningSessions.Collect(_svc.Providers.All);
+        // Each list keeps its own ticks: a task started from To start does not arrive ticked on Active.
         var ticked = ActiveRows.Where(r => r.IsChecked).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+        var tickedPending = PendingRows.Where(r => r.IsChecked).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
         var selActive = SelectedActive?.Id;
         var selPending = SelectedPending?.Id;
         var selDone = SelectedDone?.Id;
@@ -432,7 +527,8 @@ public sealed partial class MainViewModel : ObservableObject
             ActiveRows.Add(row);
         }
         PendingRows.Clear();
-        foreach (var t in BoardRules.Pending(all)) PendingRows.Add(new PendingRow(t, _s, MissionFolders.FolderOf(_svc.Root, t)));
+        foreach (var t in BoardRules.Pending(all))
+            PendingRows.Add(new PendingRow(t, _s, MissionFolders.FolderOf(_svc.Root, t), UpdateButtons) { IsChecked = tickedPending.Contains(t.Id) });
         DoneRows.Clear();
         foreach (var t in BoardRules.Done(all)) DoneRows.Add(new DoneRow(t, _s, MissionFolders.FolderOf(_svc.Root, t)));
 
@@ -530,9 +626,13 @@ public sealed partial class MainViewModel : ObservableObject
         MailTip = mailBlocked ?? _mailTipBase;
         CanCreateMission = CanMail && _svc.MissionRunner is not null;
         CreateMissionTip = mailBlocked ?? _s.Get("ui.mission.createTip");
-        CanStart = !busy && !locked && hasPending && !string.IsNullOrWhiteSpace(FolderText) && StartTool is not null && _paneShell is not null;
+        // "Start" only changes the status: it needs no terminal, shell or tool. "Start and open" checks each task's folder and tool itself.
+        var startable = hasPending || PendingRows.Any(r => r.IsChecked);
+        CanStart = !busy && startable;
+        CanStartOpen = !busy && !locked && startable && StartTools.Count > 0 && _paneShell is not null;
         CanDonePending = !busy && hasPending;
-        CanPickFolder = hasPending;
+        // Not while a job runs: picking writes the task file.
+        CanPickFolder = !busy && _choiceTask is not null;
         CanRestore = !busy && SelectedDone is not null;
         CanRefresh = !busy;
         // Not while a save or mail fetch runs: they write task files too.
@@ -582,6 +682,8 @@ public sealed partial class MainViewModel : ObservableObject
     async Task RunJob<T>(string startText, string failKey, Func<CancellationToken, Task<T>> work, Func<T, (string Text, bool IsError)> finish)
     {
         if (_job is not null) return;
+        // Before the job writes task files itself (a save, a mail fetch, a launch).
+        SaveFolderChoice();
         var cts = new CancellationTokenSource();
         _cts = cts;
         var job = Task.Run(() => work(cts.Token));
@@ -623,6 +725,7 @@ public sealed partial class MainViewModel : ObservableObject
     /// </summary>
     public bool RequestClose(Action closeAgain)
     {
+        SaveFolderChoice();
         if (_job is null) return true;
         if (!_closeRequested)
         {
@@ -660,80 +763,149 @@ public sealed partial class MainViewModel : ObservableObject
         UpdateButtons();
     }
 
+    /// <summary>
+    /// Open selected: the ticked tasks with a session are resumed, the ticked ones without a session (not opened yet) get a
+    /// new one with their folder and tool, all in one terminal launch.
+    /// </summary>
     [RelayCommand]
     Task OpenSelected()
     {
         if (!CanLaunch) return Task.CompletedTask;
-        var ids = ActiveRows.Where(r => r.IsChecked && r.CanTick).Select(r => r.Id).ToList();
-        if (ids.Count == 0) { SetStatus(_s.Get("openNothingTicked")); return Task.CompletedTask; }
-        LockLaunch();
-        var layout = LayoutTabs ? PaneLayout.Tabs : PaneLayout.Grid;
-        var settings = _settings;
-        return RunJob(_s.Get("openRunning"), "openFailed", _ =>
-        {
-            var plan = RestorePlanner.Plan(_svc.Store, ids, layout, _svc.Providers, settings, RunningSessions.Collect(_svc.Providers.All), _svc.Terminal, _paneShell);
-            if (plan.Open.Count > 0 && plan.Error is null && !_svc.DryRun) _svc.Terminal.Launch(plan.Panes, plan.Layout);
-            return Task.FromResult(plan);
-        }, OpenResult);
+        var rows = ActiveRows.Where(r => r.IsChecked && r.CanTick).ToList();
+        if (rows.Count == 0) { SetStatus(_s.Get("openNothingTicked")); return Task.CompletedTask; }
+        return OpenTasks(rows.Where(r => !r.IsNotOpenedState).Select(r => r.Id).ToList(), rows.Where(r => r.IsNotOpenedState).Select(r => r.Task).ToList(),
+            rows.ToDictionary(r => r.Id, r => r.Title), onPending: false);
     }
 
-    (string, bool) OpenResult(RestorePlan plan)
+    /// <summary>The tasks the start buttons act on: the ticked rows, else the selected one.</summary>
+    List<PendingRow> StartTargets()
     {
-        if (plan.Error is not null) return (_s.Format("openFailed", _s.Reason(plan.Error)), true);
-        if (_svc.DryRun && plan.Command is not null) ActiveCommand = plan.Command;
-        var opened = plan.Open.Count;
-        var reasons = plan.Lines.Where(l => l.Kind != "OPEN").Select(l => _s.Reason(l.Kind == "UNKNOWN" ? "unknown" : l.Detail)).ToList();
-        var text = opened == 0 ? _s.Get("openNothing") : _svc.DryRun ? _s.Format("openDryRun", opened) : _s.Format("openDone", opened);
-        if (reasons.Count > 0) text += _s.Format("openSkipped", reasons.Count, string.Join(_s.Get("listSeparator"), reasons.Distinct()));
-        return (text, false);
+        var ticked = PendingRows.Where(r => r.IsChecked).ToList();
+        return ticked.Count > 0 ? ticked : SelectedPending is { } row ? [row] : [];
     }
 
+    /// <summary>
+    /// Start: the ticked tasks (none ticked: the selected one) become active with the folder and tool they show. Only the
+    /// status changes: no terminal, no brief, no session, so it is written in a dry run too (like Mark done). A new session
+    /// is opened later from Active ("Open selected"), or at once with "Start and open".
+    /// </summary>
     [RelayCommand]
-    Task Start()
+    void Start()
+    {
+        if (_job is not null) return;
+        var rows = StartTargets();
+        if (rows.Count == 0) { SetStatus(_s.Get("startNeedTask")); return; }
+        SaveFolderChoice();
+        var started = new List<string>();
+        var skipped = new List<string>();
+        try
+        {
+            foreach (var row in rows)
+            {
+                // Read again: the file may have changed since the list was loaded.
+                var task = _svc.Store.Load(row.Id);
+                var reason = task is null ? LaunchReasons.UnknownTask : !PmStatus.Is(task, PmStatus.Pending) ? LaunchReasons.NotPending : null;
+                if (reason is not null) { skipped.Add(_s.Format("reasonDetail", _s.Format("taskName", row.Title), _s.Reason(reason))); continue; }
+                task!.Status = PmStatus.Active;
+                _svc.Store.Save(task);
+                started.Add(_s.Format("taskName", row.Title));
+            }
+        }
+        catch (Exception ex)
+        {
+            Reload();
+            SetStatus(_s.Format("startFailed", PmJson.ShortReason(ex)), true);
+            return;
+        }
+        Reload();
+        var text = started.Count > 0 ? _s.Count("startDone", started.Count, string.Join(_s.Get("listSeparator"), started)) : _s.Get("startNothing");
+        if (skipped.Count > 0) text += _s.Format("openSkipped", skipped.Count, string.Join(_s.Get("listSeparator"), skipped));
+        SetStatus(text, started.Count == 0);
+    }
+
+    /// <summary>Start and open: a new session for each ticked task (none ticked: the selected one), all in one terminal launch.</summary>
+    [RelayCommand]
+    Task StartAndOpen()
     {
         if (!CanLaunch) return Task.CompletedTask;
-        var row = SelectedPending;
-        if (row is null) { SetStatus(_s.Get("startNeedTask")); return Task.CompletedTask; }
-        var cwd = (FolderText ?? "").Trim();
-        if (cwd.Length == 0) { SetStatus(_s.Get("startNeedFolder")); return Task.CompletedTask; }
-        var provider = StartTool is { } choice ? _svc.Providers.Get(choice.Id) : null;
+        var rows = StartTargets();
+        if (rows.Count == 0) { SetStatus(_s.Get("startNeedTask")); return Task.CompletedTask; }
+        return OpenTasks([], rows.Select(r => r.Task).ToList(), rows.ToDictionary(r => r.Id, r => r.Title), onPending: true);
+    }
+
+    /// <summary>What one launch planned and did: the resumes, the new sessions (in the order of the tasks), their outcomes (null: nothing was launched) and the command.</summary>
+    sealed record Opening(RestorePlan? Restore, IReadOnlyList<StartPlan> Starts, IReadOnlyList<StartTaskPlanner.Outcome>? Outcomes, string? Command);
+
+    /// <summary>
+    /// One terminal launch in the chosen layout: <paramref name="resumeIds"/> are resumed as RestorePlanner plans them, every
+    /// task of <paramref name="startTasks"/> gets a new session in its folder with its tool (StartTaskPlanner: brief, Mission
+    /// folder, autoStartBrief). A task that cannot be opened stays as it is and is named with its reason. In a dry run only the
+    /// command is shown and nothing changes. <paramref name="names"/> are the titles the status line names the tasks by.
+    /// </summary>
+    Task OpenTasks(List<string> resumeIds, List<PmTask> startTasks, Dictionary<string, string> names, bool onPending)
+    {
         LockLaunch();
-        var title = BoardRules.TitleOf(row.Task) ?? _s.Get("untitled");
+        var layout = LayoutTabs ? PaneLayout.Tabs : PaneLayout.Grid;
+        var target = TerminalOpenIn.TargetOf(OpenIn);
         var settings = _settings;
+        var shell = _paneShell;
+        var starts = startTasks.Select(t => (Task: t, Provider: ToolFor(t) is { } tool ? _svc.Providers.Get(tool.Id) : null)).ToList();
         var waiting = JobProgress<string>(SetStatusText);
         var waitingText = _s.Format("startWaiting", FindSessionSeconds);
-        return RunJob(_s.Get("startRunning"), "startFailed", async ct =>
+        return RunJob(_s.Get(onPending ? "startRunning" : "openRunning"), onPending ? "startFailed" : "openFailed", async ct =>
         {
+            // Never without ids: then the planner would take every active task with a session.
+            var restore = resumeIds.Count > 0
+                ? RestorePlanner.Plan(_svc.Store, resumeIds, layout, _svc.Providers, settings, RunningSessions.Collect(_svc.Providers.All), _svc.Terminal, shell)
+                : null;
             // A task added by hand gets the brief without the mail lines; the command line is the same either way.
-            var template = File.ReadAllText(_svc.Prompts.BriefFor(row.Task), System.Text.Encoding.UTF8);
-            var plan = StartTaskPlanner.Plan(_svc.Store, row.Id, cwd, provider, settings, template, _svc.Terminal, shell: _paneShell);
-            StartTaskPlanner.Outcome? outcome = null;
-            if (plan.Error is null && !_svc.DryRun)
-            {
-                // Tools that cannot take a preset id are polled for the new session after launch (about a minute).
-                if (!provider!.Capabilities.PresetSessionId) ((IProgress<string>)waiting).Report(waitingText);
-                outcome = await StartTaskPlanner.ExecuteAsync(plan, _svc.Store, _svc.Terminal, provider,
-                    TimeSpan.FromSeconds(FindSessionSeconds), TimeSpan.FromSeconds(3), ct);
-            }
-            return (plan, outcome);
-        }, r =>
+            var plans = starts.Select(s => StartTaskPlanner.Plan(_svc.Store, s.Task.Id, null, s.Provider, settings,
+                File.ReadAllText(_svc.Prompts.BriefFor(s.Task), System.Text.Encoding.UTF8), _svc.Terminal, shell: shell)).ToList();
+            var resumed = restore?.Panes ?? [];
+            var ready = plans.Where(p => p.Error is null).ToList();
+            if (restore?.Error is not null || resumed.Count + ready.Count == 0) return new Opening(restore, plans, null, null);
+            // The command that would really be started (an existing window only while Windows Terminal runs).
+            var command = _svc.Terminal.Describe([.. resumed, .. ready.Select(p => p.Pane!)], layout, target);
+            if (_svc.DryRun) return new Opening(restore, plans, null, command);
+            // Tools that cannot take a preset id are polled for the new session after launch (about a minute).
+            if (ready.Any(p => _svc.Providers.Get(p.Tool) is { Capabilities.PresetSessionId: false })) ((IProgress<string>)waiting).Report(waitingText);
+            var outcomes = await StartTaskPlanner.ExecuteAsync(ready, resumed, layout, target, _svc.Store, _svc.Terminal, _svc.Providers,
+                TimeSpan.FromSeconds(FindSessionSeconds), TimeSpan.FromSeconds(3), ct);
+            return new Opening(restore, plans, outcomes, command);
+        }, o => OpenResult(o, startTasks.Select(t => t.Id).ToList(), names, onPending));
+    }
+
+    /// <summary>How many were resumed and how many new sessions were opened, then each skipped task with its reason and the new ones left without a session.</summary>
+    (string, bool) OpenResult(Opening o, List<string> startIds, Dictionary<string, string> names, bool onPending)
+    {
+        if (o.Restore?.Error is { } error) return (_s.Format(onPending ? "startFailed" : "openFailed", _s.Reason(error)), true);
+        if (_svc.DryRun && o.Command is not null)
         {
-            var (plan, outcome) = r;
-            if (plan.Error is not null) return (_s.Format("startFailed", _s.Reason(plan.Error)), true);
-            if (_svc.DryRun)
-            {
-                PendingCommand = plan.Command;
-                return (_s.Format(plan.AutoStart ? "startDryRun" : "startDryRunWait", plan.Cwd), false);
-            }
-            if (outcome?.SessionId is null) return (_s.Format("startNotFound", ToolName(plan.Tool), FindSessionSeconds), true);
-            var preset = provider!.Capabilities.PresetSessionId;
-            // Without the brief as first prompt the session waits: say where the brief (and the Mission folder) is.
-            var brief = Path.Combine("tasks", Path.GetFileName(plan.BriefPath));
-            if (!plan.AutoStart && plan.MissionDir is not null)
-                return (_s.Format(preset ? "startOpenedMission" : "startOpenedFoundMission", title, brief, Path.GetRelativePath(_svc.Root, plan.MissionDir)), false);
-            if (!plan.AutoStart) return (_s.Format(preset ? "startOpened" : "startOpenedFound", title, brief), false);
-            return (_s.Format(preset ? "startDone" : "startFound", title), false);
-        });
+            if (onPending) PendingCommand = o.Command;
+            else ActiveCommand = o.Command;
+        }
+        var separator = _s.Get("listSeparator");
+        string Name(string id) => _s.Format("taskName", names.TryGetValue(id, out var title) ? title : id);
+        var resumed = o.Restore?.Open.Count ?? 0;
+        var ready = o.Starts.Where(p => p.Error is null).ToList();
+        var skipped = (o.Restore?.Lines ?? []).Where(l => l.Kind != "OPEN")
+            .Select(l => _s.Format("reasonDetail", Name(l.TaskId), _s.Reason(l.Kind == "UNKNOWN" ? "unknown" : l.Detail)))
+            .Concat(o.Starts.Select((p, i) => (Plan: p, Id: startIds[i])).Where(x => x.Plan.Error is not null)
+                .Select(x => _s.Format("reasonDetail", Name(x.Id), _s.Reason(x.Plan.Error))))
+            .ToList();
+        var text = resumed + ready.Count == 0 ? _s.Get("openNothing")
+            : _svc.DryRun ? _s.Format("openDryRun", resumed, ready.Count)
+            : ready.Count == 0 ? _s.Format("openDone", resumed)
+            : resumed == 0 ? _s.Count("openDoneNew", ready.Count)
+            : _s.Format("openDoneBoth", resumed, ready.Count);
+        if (skipped.Count > 0) text += _s.Format("openSkipped", skipped.Count, string.Join(separator, skipped));
+        if (o.Outcomes is not { } outcomes) return (text, false);
+        // A new session that was not found, or could not be told apart, is attached by the next day-end record.
+        var unattached = ready.Where((_, i) => outcomes[i].SessionId is null).Select(p => Name(p.Task!.Id)).ToList();
+        if (unattached.Count > 0) text += _s.Format("openNotAttached", string.Join(separator, unattached), FindSessionSeconds);
+        // Without the brief as first prompt the new sessions wait: say where the briefs are.
+        if (ready.Count > 0 && !ready[0].AutoStart) text += _s.Get("openBriefs");
+        return (text, unattached.Count > 0);
     }
 
     void SetStatusText(string text) => SetStatus(text);
@@ -944,18 +1116,34 @@ public sealed partial class MainViewModel : ObservableObject
         if (Host is null) return;
         var current = (FolderText ?? "").Trim();
         var folder = await Host.PickFolderAsync(_s.Get("browseTitle"), current.Length > 0 && Directory.Exists(current) ? current : null);
-        if (folder is not null) FolderText = folder;
+        if (folder is null) return;
+        // A folder picked in the dialog is a choice made: kept in the task's file at once.
+        FolderText = folder;
+        SaveFolderChoice();
     }
 
     // ------------------------------------------------------------------ self-test hooks (only used with --dry-run)
 
     public void TickAllClosed() => SelectAllClosed();
 
-    /// <summary>Selects the first pending task and its preferred folder, as -SelfTest start did.</summary>
+    /// <summary>
+    /// Selects the first pending task and ticks the first two, each with the folder and tool it shows (its own; nothing is
+    /// typed, so nothing is written before the action runs).
+    /// </summary>
     public void PrepareStartSelfTest()
     {
         SelectedTab = 1;
         SelectedPending = PendingRows.FirstOrDefault();
-        if (SelectedPending is not null) FolderText = BoardRules.FolderChoices(SelectedPending.Task).FirstOrDefault() ?? "";
+        foreach (var row in PendingRows.Take(2)) row.IsChecked = true;
+    }
+
+    /// <summary>--self-test activate: "Start" on the rows <see cref="PrepareStartSelfTest"/> ticks (written for real), then the first of them selected on Active.</summary>
+    public void ActivateSelfTest()
+    {
+        PrepareStartSelfTest();
+        var first = PendingRows.FirstOrDefault(r => r.IsChecked)?.Id;
+        StartCommand.Execute(null);
+        SelectedTab = 0;
+        if (first is not null) SelectById("active", first);
     }
 }

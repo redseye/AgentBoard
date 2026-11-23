@@ -169,12 +169,14 @@ public static class TaskSync
                 .Concat(prompts).Concat([PmJson.Str(note?["topic"]), PmJson.Str(note?["progress"])]));
             var tool = PmJson.Str(s["tool"]) is { Length: > 0 } t ? t : ToolIds.Claude;
 
-            // Same sessionId = same task. A new session that names the ticket of a pending task takes that task over.
+            // Same sessionId = same task. A new session that names the ticket of a task without a session, pending or active
+            // (started on the board, or opened without its session being found), takes that task over.
             var action = "updated";
             var task = tasks.FirstOrDefault(x => x.Session is { } xs && string.Equals(xs.SessionId, sid, StringComparison.OrdinalIgnoreCase));
             if (task is null && ticket.Length > 0)
             {
-                task = tasks.FirstOrDefault(x => PmStatus.Is(x, PmStatus.Pending) && !x.HasSession && string.Equals(x.Ticket, ticket, StringComparison.OrdinalIgnoreCase));
+                task = tasks.FirstOrDefault(x => (PmStatus.Is(x, PmStatus.Pending) || PmStatus.Is(x, PmStatus.Active)) && !x.HasSession
+                    && string.Equals(x.Ticket, ticket, StringComparison.OrdinalIgnoreCase));
                 if (task is not null) { action = "attached"; task.Status = PmStatus.Active; }
             }
             if (task is null)

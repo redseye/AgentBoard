@@ -72,6 +72,20 @@ public sealed class PmTask(JsonObject json)
     /// <summary>The task's Mission folder relative to the root (e.g. Mission\WEB_ACM\PRO3); '' when it has none.</summary>
     public string Mission { get => Get("mission"); set => Json["mission"] = value; }
 
+    /// <summary>
+    /// The tool a new session of this task starts with, as picked on the board (top-level "startTool"); '' when absent: the
+    /// default tool of the settings. Setting '' removes the field.
+    /// </summary>
+    public string StartTool
+    {
+        get => Get("startTool");
+        set
+        {
+            if (value.Length > 0) Json["startTool"] = value;
+            else Json.Remove("startTool");
+        }
+    }
+
     /// <summary>A task the user added by hand (source "manual") rather than one from a mail or a session.</summary>
     public bool IsManual => string.Equals(Source, ManualTasks.Source, StringComparison.OrdinalIgnoreCase);
 

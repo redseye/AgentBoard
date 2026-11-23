@@ -168,25 +168,35 @@ public sealed partial class ActiveRow : ToolTagged
     public bool IsRunningState => State == RunState.Running;
     public bool IsUnknownState => State == RunState.Unknown;
 
+    /// <summary>No session yet: ticked, it gets a new one; its detail panel lets the user set its folder and tool.</summary>
+    public bool IsNotOpenedState => State == RunState.NotOpened;
+
     partial void OnStateChanged(RunState value)
     {
         OnPropertyChanged(nameof(IsRunningState));
         OnPropertyChanged(nameof(IsUnknownState));
+        OnPropertyChanged(nameof(IsNotOpenedState));
     }
 
     partial void OnIsCheckedChanged(bool value)
     {
-        // Only a task with a session that is not known to be open can be ticked.
+        // A task whose session is known to be open cannot be ticked.
         if (value && !CanTick) { IsChecked = false; return; }
         _tickChanged();
     }
 
-    /// <summary>Running, closed, or unknown when the tool cannot detect running sessions; shown as a pill with a word.</summary>
+    /// <summary>Running, closed, unknown when the tool cannot detect running sessions, or not opened yet; shown as a pill with a word.</summary>
     public void SetState(RunState state, Strings s)
     {
         State = state;
-        CanTick = BoardRules.CanTick(Task, state);
-        StateText = s.Get(state switch { RunState.Running => "stateRunning", RunState.Unknown => "stateUnknown", _ => "stateClosed" });
+        CanTick = BoardRules.CanTick(state);
+        StateText = s.Get(state switch
+        {
+            RunState.Running => "stateRunning",
+            RunState.Unknown => "stateUnknown",
+            RunState.NotOpened => "stateNotOpened",
+            _ => "stateClosed",
+        });
         if (!CanTick) IsChecked = false;
     }
 }
@@ -194,10 +204,14 @@ public sealed partial class ActiveRow : ToolTagged
 /// <summary>
 /// One row of the pending list, plus what its detail panel shows. A task added by hand has no mail: it shows
 /// "added by hand" where the sender would be, its creation date, and its description instead of a mail summary
-/// (both, once a mail with its ticket has been attached).
+/// (both, once a mail with its ticket has been attached). Ticked rows are the ones the start buttons act on.
 /// </summary>
-public sealed class PendingRow(PmTask task, Strings s, string? missionFolder = null)
+public sealed partial class PendingRow(PmTask task, Strings s, string? missionFolder = null, Action? tickChanged = null) : ObservableObject
 {
+    [ObservableProperty] private bool _isChecked;
+
+    partial void OnIsCheckedChanged(bool value) => tickChanged?.Invoke();
+
     public PmTask Task { get; } = task;
     public MissionView Mission { get; } = new(task, missionFolder, s);
     public string Id => Task.Id;

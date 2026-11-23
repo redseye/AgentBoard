@@ -11,7 +11,7 @@ your data, or edit by hand.
 |---|---|---|---|
 | `app-config.json` | Your profile folder: `%APPDATA%\AgentBoard`, or the folder named by the environment variable `AGENTBOARD_PROFILE_DIR` | Which data folder this Windows account uses, and the language of the app. It is kept per account so that the data folder can live anywhere. | Settings › General |
 | `settings.json` | The data folder | How the app behaves: how sessions start, the agent tools with their paths and arguments, the PowerShell for sessions, fetching mail (switch, search, days, connector) and ticket numbers. | Settings › Starting work, Tools, Mail |
-| `categories.json` | The data folder | Your map of your work: the categories with their descriptions, the brands and their aliases, and which folders belong to which category. Fetching mail sorts mail with it; Start suggests folders from it. | Settings › Categories |
+| `categories.json` | The data folder | Your map of your work: the categories with their descriptions, the brands and their aliases, and which folders belong to which category. Fetching mail sorts mail with it and suggests each task's working folders from it. | Settings › Categories |
 
 Rule of thumb: **options go in `settings.json`; your categories and folders go in `categories.json`.**
 
@@ -26,8 +26,8 @@ reading and keeps it when saving; you may delete it.
 
 | Path | What it is |
 |---|---|
-| `tasks\<id>.json` | One file per task, in any state (to start, active, done). |
-| `tasks\<id>.brief.md` | The task brief that Start writes for the session it opens. |
+| `tasks\<id>.json` | One file per task, in any state (to start, active, done). It also keeps the working folder (`cwd`) and the tool (`startTool`; missing: the `defaultTool` of `settings.json`) chosen for the task's new session. |
+| `tasks\<id>.brief.md` | The task brief, written each time a new session is opened for the task ("Start and open", or "Open selected" on a task without a session). "Start" alone writes none. |
 | `records\claude-sessions_<yyyyMMdd_HHmm>.json` | A day-end record: the sessions that were open, with their titles and last prompts. |
 | `records\claude-sessions_<yyyyMMdd_HHmm>.notes.json` | The summary of that record: topic, progress and next step per session. Missing when the summary failed. |
 | `Mission\<site>\PRO<n>\` | The Mission folder of one mail task, made by fetching mail or by "Create Mission folder" in a task's detail panel: `INFO.TXT` (header, task spec, the original mail text) and the attachments. The task file records its path. A new folder takes the number after the highest `PRO<n>` of that site, so it may reuse the number of a folder that no longer exists; an existing folder is never overwritten or reused. |
@@ -46,7 +46,7 @@ reading and keeps it when saving; you may delete it.
 - **Reset the options to the defaults.** Close the app and delete `settings.json` in the data folder. Tasks, day-end
   records, Mission folders and your categories are not affected.
 - **Share my categories with a colleague.** Give them `categories.json`. It holds the folder paths of your computer, which
-  they change to their own under Settings › Categories (until then, Start suggests no folder for them).
+  they change to their own under Settings › Categories (until then, no folder is suggested for their tasks).
 - **Edit a file by hand.** Close the app first: it reads the files when it starts, and a save writes what it has in
   memory. Fields the app does not know are kept. Comments (`//`, `/* */`) and trailing commas are accepted when reading,
   but a save from the app does not keep comments.
@@ -71,13 +71,14 @@ number of the wrong type is ignored, so its default applies; text fields take an
 
 | Key | Type | Default | Meaning | Example |
 |---|---|---|---|---|
-| `defaultTool` | string | `"claude"` | The tool Start uses: `claude`, `codex`, `antigravity` or `opencode`. Ignored while that tool is off or not found; then the first usable tool is used. | `"codex"` |
-| `autoStartBrief` | bool | `false` | `true`: a started session gets the task brief as its first prompt and begins at once. `false`: it opens and waits for you. The brief is written to `tasks\<id>.brief.md` either way. | `true` |
+| `defaultTool` | string | `"claude"` | The tool new sessions of tasks use, unless a task picked its own: `claude`, `codex`, `antigravity` or `opencode`. Ignored while that tool is off or not found; then the first usable tool is used. | `"codex"` |
+| `autoStartBrief` | bool | `false` | `true`: every new session opened for a task ("Start and open", or "Open selected" on a task without a session) gets the task brief as its first prompt and begins at once. `false`: it opens and waits for you. The brief is written to `tasks\<id>.brief.md` either way. | `true` |
 | `tools` | object | Claude Code on, the others off | One object per tool id. | see below |
 | `tools.<id>.enabled` | bool | `true` for `claude`, else `false` | Whether the tool may be used; it must also be found on this computer. When the app saves, a tool that was not found is saved as `false`. | `true` |
 | `tools.<id>.executable` | string | `""` (found automatically) | A path that replaces the automatic lookup. May not contain `;` `"` `'` `` ` `` `\|` `&` `<` `>` or line breaks. | `"C:\\Tools\\claude.exe"` |
 | `tools.<id>.extraArgs` | string | `""` | Extra arguments for opening and starting sessions (never for the background Claude calls). Letters, digits, spaces and `_ = - . / : \` only. | `"--model opus"` |
 | `shell` | string | `"auto"` | The PowerShell that runs session panes: `auto` (PowerShell 7 when found, else Windows PowerShell), `pwsh` or `powershell`. Anything else counts as `auto`. | `"pwsh"` |
+| `openIn` | string | `"new"` | Where "Open selected" and "Start and open" open the sessions: `new` (a new Windows Terminal window), `window` (new tabs in the Windows Terminal window used most recently, `wt -w last`, in the chosen layout) or `pane` (that window's focused pane is split once per session; the layout does not apply). Without a running Windows Terminal, `window` and `pane` open a new window. Anything else counts as `new`. Chosen with "Open in" next to the layout on *Active* and *To start*, and saved at once. | `"window"` |
 | `mail` | object | — | Fetching mail. "Create Mission folder" needs the same: the switch on, a search, a usable connector. | see below |
 | `mail.enabled` | bool | on when `mail.query` is set | The mail switch. Without this key, mail counts as on whenever a query is set (files from before the switch). Settings writes it only when you flip the switch; the Mail step of the setup wizard writes it as `true` or `false`. | `true` |
 | `mail.query` | string | `""` | A Gmail search without the date part; line breaks become spaces. The app adds `newer_than:<days>d`. Empty: mail is never fetched. | `"from:example.com"` |
@@ -88,8 +89,8 @@ number of the wrong type is ignored, so its default applies; text fields take an
 | `ticketExample` | string | `""` | A ticket shown as an example in the prompts and the add-task dialog. | `"TK-12345"` |
 | `_about` | string | — | A note about the file; ignored, kept. | |
 
-When the app saves, it writes `defaultTool`, `autoStartBrief` and `tools`, and the mail, ticket and shell fields only
-when they changed; every other field stays as it is.
+When the app saves, it writes `defaultTool`, `autoStartBrief` and `tools`, and the mail, ticket, shell and `openIn`
+fields only when they changed; every other field stays as it is.
 
 ### categories.json (or repo-config.json)
 

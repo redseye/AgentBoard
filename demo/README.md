@@ -16,10 +16,11 @@ What it holds:
 - `Mission\WEB_ACM\PRO1` and `Mission\BATCH_INI\PRO1`: an `INFO.TXT` each and a generated chart as the attachment.
 - `settings.json` and `categories.json`: neutral options and categories (mail search `from:example.com`).
 
-Keep `--dry-run`: the sessions are invented, so "Open selected" and "Start" should only show the command they would run.
-"Open selected" skips the invented sessions (their folders and transcripts do not exist), and "Start" reports a missing
-folder until you choose an existing one with "Browse…". Everything else still writes into this folder (Mark done, Add task, Save settings
-and so on); `git checkout -- demo/data` and `git clean -fd demo/data` put it back. "Fetch mail", "Create Mission folder"
+Keep `--dry-run`: the sessions are invented, so "Open selected" and "Start and open" should only show the command they
+would run. "Open selected" skips the invented sessions (their folders and transcripts do not exist), and "Start and open"
+reports a missing folder until you choose an existing one with "Browse…" (the folder you choose is saved in the task).
+Everything else still writes into this folder ("Start", Mark done, Add task, Save settings and so on);
+`git checkout -- demo/data` and `git clean -fd demo/data` put it back. "Fetch mail", "Create Mission folder"
 and "Save day-end record" would call your own Claude Code for real (and record your real open sessions here), so do not
 press them on the demo.
 

@@ -366,11 +366,13 @@ public class CapabilityStateTests
         Assert.Equal(RunState.Unknown, BoardRules.StateOf(Task(CodexId, "codex"), running, providers));     // even if listed
         Assert.Equal(RunState.Unknown, BoardRules.StateOf(Task("x", "opencode"), running, providers));
         Assert.Equal(RunState.Unknown, BoardRules.StateOf(Task("x", "whatever"), running, providers));
-        Assert.Equal(RunState.Closed, BoardRules.StateOf(Task(null, "claude"), running, providers));
+        Assert.Equal(RunState.NotOpened, BoardRules.StateOf(Task(null, "claude"), running, providers));
+        Assert.Equal(RunState.NotOpened, BoardRules.StateOf(Task("", "claude"), running, providers));
 
-        Assert.True(BoardRules.CanTick(Task(CodexId, "codex"), RunState.Unknown));
-        Assert.False(BoardRules.CanTick(Task("c-1", "claude"), RunState.Running));
-        Assert.False(BoardRules.CanTick(Task(null, "claude"), RunState.Closed));
+        Assert.True(BoardRules.CanTick(RunState.Unknown));
+        Assert.True(BoardRules.CanTick(RunState.Closed));
+        Assert.False(BoardRules.CanTick(RunState.Running));
+        Assert.True(BoardRules.CanTick(RunState.NotOpened));                // ticked, it gets a new session
     }
 
     [Fact]
@@ -418,7 +420,8 @@ public class StartWithoutPresetIdTests
         Assert.Equal("", plan.SessionId);
         Assert.Equal($"OPEN QA00000101 | {work} | ", plan.ScriptLines().First());
 
-        var outcome = await StartTaskPlanner.ExecuteAsync(plan, store, launcher, provider, TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(50), CancellationToken.None);
+        var outcome = Assert.Single(await StartTaskPlanner.ExecuteAsync([plan], [], PaneLayout.Tabs, PaneTarget.NewWindow, store, launcher, new ProviderRegistry([provider]),
+            TimeSpan.FromSeconds(60), TimeSpan.FromMilliseconds(50), CancellationToken.None));
 
         Assert.Equal("new-1", outcome.SessionId);
         var t = store.Load("QA00000101")!;
@@ -427,7 +430,7 @@ public class StartWithoutPresetIdTests
     }
 
     [Fact]
-    public async Task Nothing_found_leaves_the_task_pending()
+    public async Task Nothing_found_leaves_the_task_active_without_a_session()
     {
         var (root, store, work) = Setup();
         using var _ = root;
@@ -436,14 +439,67 @@ public class StartWithoutPresetIdTests
         var launcher = new CallbackLauncher(() => launched++);
         var plan = StartTaskPlanner.Plan(store, "QA00000101", work, provider, AppSettings.CreateDefault(), "brief", launcher);
 
-        var outcome = await StartTaskPlanner.ExecuteAsync(plan, store, launcher, provider, TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(50), CancellationToken.None);
+        var outcome = Assert.Single(await StartTaskPlanner.ExecuteAsync([plan], [], PaneLayout.Tabs, PaneTarget.NewWindow, store, launcher, new ProviderRegistry([provider]),
+            TimeSpan.FromMilliseconds(300), TimeSpan.FromMilliseconds(50), CancellationToken.None));
 
         Assert.Null(outcome.SessionId);
         Assert.Equal(1, launched);
         var t = store.Load("QA00000101")!;
-        Assert.Equal("pending", t.Status);
+        Assert.Equal(("active", work), (t.Status, t.Cwd));
         Assert.Null(t.Session);
         Assert.True(File.Exists(plan.BriefPath));     // the next save attaches the session by the ticket in the brief
+    }
+
+    /// <summary>Tasks QA00000101..n, pending, each with its ticket.</summary>
+    static void More(TaskStore store, int count)
+    {
+        for (var i = 2; i <= count; i++)
+        {
+            var t = PmTask.Create($"QA0000010{i}", "mail", "pending");
+            t.Ticket = t.Id;
+            store.Save(t);
+        }
+    }
+
+    [Fact]
+    public async Task Several_new_sessions_in_one_launch_are_told_apart_by_folder_and_never_shared()
+    {
+        var (root, store, work) = Setup();
+        using var _ = root;
+        More(store, 4);
+        var other = root.Dir("other");
+        var codex = Blind();
+        var claude = new FakeProvider(ToolIds.Claude, []);                 // a preset id: attached at once
+        var providers = new ProviderRegistry([codex, claude]);
+        var launcher = new CallbackLauncher(() =>
+        {
+            lock (codex.Known)
+            {
+                var now = DateTimeOffset.Now.ToUnixTimeMilliseconds();
+                codex.Known.Add(new AgentSession("codex", "in-work", work, "codex-a", "", now));        // two codex tasks share work: not told apart
+                codex.Known.Add(new AgentSession("codex", "in-other", other, "codex-b", "", now));
+            }
+        });
+        StartPlan Plan(string id, string cwd, IAgentProvider p) => StartTaskPlanner.Plan(store, id, cwd, p, AppSettings.CreateDefault(), "brief {{ticket}}", launcher, "g-" + id);
+        var plans = new[] { Plan("QA00000101", work, codex), Plan("QA00000102", work, codex), Plan("QA00000103", other, codex), Plan("QA00000104", work, claude) };
+        var resumed = new PaneSpec("old", work, "fake --resume old");
+
+        var outcomes = await StartTaskPlanner.ExecuteAsync(plans, [resumed], PaneLayout.Grid, PaneTarget.NewWindow, store, launcher, providers,
+            TimeSpan.FromMilliseconds(600), TimeSpan.FromMilliseconds(50), CancellationToken.None);
+
+        // One launch: the resumed pane first, then the new ones in the order of the plans.
+        var panes = Assert.Single(launcher.Launched);
+        Assert.Equal(["old", "QA00000101", "QA00000102", "QA00000103", "QA00000104"], panes.Select(p => p.Title).ToArray());
+        Assert.Equal(new[] { "", "", "in-other", "g-QA00000104" }, outcomes.Select(o => o.SessionId ?? "").ToArray());
+        foreach (var id in new[] { "QA00000101", "QA00000102" })
+        {
+            var t = store.Load(id)!;
+            Assert.Equal(("active", work), (t.Status, t.Cwd));
+            Assert.Null(t.Session);                                         // "in-work" went to neither of them
+        }
+        Assert.Equal(("active", "in-other", "codex"), (store.Load("QA00000103")!.Status, store.Load("QA00000103")!.Session!.SessionId, store.Load("QA00000103")!.Session!.Tool));
+        Assert.Equal(("active", "g-QA00000104", "claude"), (store.Load("QA00000104")!.Status, store.Load("QA00000104")!.Session!.SessionId, store.Load("QA00000104")!.Session!.Tool));
+        Assert.All(plans, p => Assert.True(File.Exists(p.BriefPath)));
     }
 }
 

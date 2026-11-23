@@ -146,6 +146,7 @@ public class RestorePlannerTests
         f.Task("A", "active", "2026-11-19 09:00", "a-1", w, name: "a");
         f.Task("D", "done", "2026-11-18 09:00", "d-1", w);
         f.Task("P", "pending", "2026-11-18 09:00", null, w);
+        f.Task("N", "active", "2026-11-18 09:00", null, w);        // active, not opened yet: only opened when ticked
         foreach (var sid in new[] { "a-1", "b-1", "d-1" }) f.Transcript(sid);
 
         var plan = f.Plan(null, layout: PaneLayout.Tabs);
@@ -229,7 +230,8 @@ public class StartTaskTests
         var cwd = root.Dir("work");
         var terminal = new DryRunTerminalLauncher(new WindowsTerminalDescriber());
         var plan = StartTaskPlanner.Plan(store, "QA00000101", cwd, providers.Get("claude"), AppSettings.CreateDefault(), Template, terminal, "g-2");
-        var outcome = await StartTaskPlanner.ExecuteAsync(plan, store, terminal, providers.Get("claude")!, TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(1), CancellationToken.None);
+        var outcome = Assert.Single(await StartTaskPlanner.ExecuteAsync([plan], [], PaneLayout.Tabs, PaneTarget.NewWindow, store, terminal, providers,
+            TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(1), CancellationToken.None));
 
         Assert.Equal("g-2", outcome.SessionId);
 
@@ -255,7 +257,12 @@ public class StartTaskTests
             StartTaskPlanner.Plan(store, id, cwd, p ?? claude, AppSettings.CreateDefault(), Template, new WindowsTerminalDescriber()).Error;
 
         Assert.Equal("unknown-task", Err("NOPE", work));
-        Assert.Equal("not-pending", Err("S-1", work));
+        Assert.Equal("not-pending", Err("S-1", work));                     // active with a session
+        var started = PmTask.Create("QA00000102", "mail", "active");      // active without one: started on the board
+        store.Save(started);
+        Assert.Null(Err("QA00000102", work));
+        store.Save(PmTask.Create("QA00000103", "mail", "done"));
+        Assert.Equal("not-pending", Err("QA00000103", work));
         Assert.Equal("no-cwd", Err("QA00000101", null));
         Assert.Equal("cwd-missing", Err("QA00000101", Path.Combine(work, "gone")));
         Assert.Equal("tool-not-supported", Err("QA00000101", work, providers.Get("opencode")));

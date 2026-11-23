@@ -67,6 +67,24 @@ public class TaskSyncTests
     }
 
     [Fact]
+    public void A_session_naming_the_ticket_of_an_active_task_without_a_session_takes_it_over()
+    {
+        using var root = new TempRoot();
+        // Started on the board (status only), or opened without its session being found.
+        root.File(@"tasks\QA00000211.json", """{ "id": "QA00000211", "status": "active", "ticket": "QA00000211", "title": "已開工", "cwd": "D:\\w", "session": null }""");
+        root.File(@"tasks\QA00000212.json", """{ "id": "QA00000212", "status": "active", "ticket": "QA00000212", "title": "有工作階段", "session": { "sessionId": "old-1" } }""");
+        var store = new TaskStore(root.Path);
+        var lines = TaskSync.Apply(store, Record(root,
+            Session("s-11", firstPrompt: "Read the task brief of QA00000211 and follow it."),
+            Session("s-12", firstPrompt: "QA00000212 again")), null, TestRules.Tickets);
+
+        Assert.Equal([new SyncLine("QA00000211", "attached", "已開工"), new SyncLine("S-s-12", "created", "QA00000212 again")], lines);
+        var t = store.Load("QA00000211")!;
+        Assert.Equal(("active", "s-11"), (t.Status, t.Session!.SessionId));
+        Assert.Equal("old-1", store.Load("QA00000212")!.Session!.SessionId);   // one that has a session keeps it
+    }
+
+    [Fact]
     public void Done_is_sticky_and_notes_win()
     {
         using var root = new TempRoot();

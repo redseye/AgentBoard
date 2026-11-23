@@ -9,9 +9,11 @@ namespace AgentBoard.App;
 /// instead of the real one, for screenshots; it also sets the Claude Code sign-in it implies, on the settings page, in the first-run
 /// wizard and in the --dialog setup-&lt;step&gt; screenshots), --edit progress|next (only with --screenshot: the note editor of that
 /// field is opened on the task selected on an active or done page, showing its current text; nothing is saved),
-/// and the test hook --self-test open|start|mail (only with --dry-run): runs that action through the same code as its button,
-/// prints STATUS / COMMAND lines to stdout, takes the screenshot if asked, and exits. "mail" is a real mail fetch (it
-/// writes tasks and Mission folders under the root and spends Claude quota): use it on a scratch root only.
+/// and the test hook --self-test open|start|activate|mail (only with --dry-run): runs that action through the same code as its button,
+/// prints STATUS / COMMAND lines to stdout, takes the screenshot if asked, and exits. "open" is "Open selected" on the rows "Select
+/// all closed" ticks; "start" is "Start and open" on the first two tasks to start (only the command is shown); "activate" is the
+/// plain "Start" on them, which writes their new status even in a dry run, then shows them on Active. "mail" is a real mail fetch (it
+/// writes tasks and Mission folders under the root and spends Claude quota): use "activate" and "mail" on a scratch root only.
 /// </summary>
 public sealed class AppOptions
 {
@@ -87,7 +89,7 @@ public sealed class AppOptions
                     break;
                 case "--self-test":
                     var test = Value()?.ToLowerInvariant();
-                    if (test is "open" or "start" or "mail") o.SelfTest = test;
+                    if (test is "open" or "start" or "activate" or "mail") o.SelfTest = test;
                     else o.Fail("badSelfTest");
                     break;
                 case "--theme":

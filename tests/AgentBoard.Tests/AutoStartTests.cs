@@ -177,7 +177,7 @@ public class AutoStartViewModelTests
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
-    public async Task A_start_says_whether_the_session_waits_and_writes_the_brief_either_way(bool autoStart)
+    public async Task Start_and_open_says_whether_the_session_waits_and_writes_the_brief_either_way(bool autoStart)
     {
         using var root = new TempRoot();
         var work = root.Dir("work");
@@ -189,7 +189,7 @@ public class AutoStartViewModelTests
         vm.SelectedTab = 1;
         vm.SelectById("pending", "QA00000698");
 
-        await vm.StartCommand.ExecuteAsync(null);
+        await vm.StartAndOpenCommand.ExecuteAsync(null);
 
         var described = Assert.Single(terminal.Described);
         Assert.Equal(autoStart, described.Contains("Read the task brief", StringComparison.Ordinal));
@@ -197,20 +197,23 @@ public class AutoStartViewModelTests
         Assert.True(File.Exists(Path.Combine(root.Path, "tasks", "QA00000698.brief.md")));
         var task = new TaskStore(root.Path).Load("QA00000698")!;
         Assert.Equal("active", task.Status);                                       // the preset id makes it active in both modes
-        Assert.Equal(autoStart ? "已開工：任務" : "已開啟「任務」的工作階段，等您下指令；任務說明在 tasks\\QA00000698.brief.md", vm.StatusText);
+        Assert.Equal(autoStart ? "已開啟 1 個新的工作階段" : @"已開啟 1 個新的工作階段；新的工作階段會等您下指令，任務說明在 tasks\<任務編號>.brief.md", vm.StatusText);
     }
 
     [Fact]
-    public async Task A_dry_run_says_the_session_would_wait()
+    public async Task A_dry_run_of_start_and_open_shows_the_command_without_the_brief_prompt_and_changes_nothing()
     {
         using var root = new TempRoot();
         var work = root.Dir("work");
         PendingTask(root, work);
+        var before = File.ReadAllText(new TaskStore(root.Path).PathOf("QA00000698"));
         var vm = Create(root, true, new DryRunTerminalLauncher(new WindowsTerminalDescriber()));
         vm.SelectById("pending", "QA00000698");
-        await vm.StartCommand.ExecuteAsync(null);
-        Assert.Equal($"試跑完成：會在 {work} 開啟工作階段，等您下指令（沒有真的開啟）", vm.StatusText);
+        await vm.StartAndOpenCommand.ExecuteAsync(null);
+        Assert.Equal("試跑完成：會重新開啟 0 個、開啟 1 個新的工作階段（沒有真的開啟，任務也沒有變更）", vm.StatusText);
         Assert.EndsWith("\"", vm.PendingCommand);
         Assert.DoesNotContain("Read the task brief", vm.PendingCommand);
+        Assert.Equal(before, File.ReadAllText(new TaskStore(root.Path).PathOf("QA00000698")));
+        Assert.False(File.Exists(Path.Combine(root.Path, "tasks", "QA00000698.brief.md")));
     }
 }

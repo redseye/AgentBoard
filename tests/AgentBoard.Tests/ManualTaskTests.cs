@@ -397,7 +397,7 @@ public class BoardActionViewModelTests
         Assert.Equal(("自行新增", "說明", work), (row.From, row.Description, vm.FolderText));
         Assert.Contains(row.Id, vm.StatusText);
 
-        await vm.StartCommand.ExecuteAsync(null);
+        await vm.StartAndOpenCommand.ExecuteAsync(null);
 
         var tasks = Path.Combine(root.Path, "tasks");
         // No settings.json: by default the session opens without the brief as its first prompt.

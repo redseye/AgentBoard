@@ -2,11 +2,12 @@
   "title": "工作階段管理",
   "titleDryRun": "工作階段管理（試跑模式）",
   "activeSubtitle": "共 {0} 筆，其中 {1} 個執行中",
-  "pendingSubtitle": "共 {0} 筆，選一筆後在下方開工",
+  "pendingSubtitle": "共 {0} 筆，勾選或選一筆後按「開工」",
   "doneSubtitle": "共 {0} 筆，可以恢復到進行中或待開工",
   "stateRunning": "執行中",
   "stateClosed": "未開啟",
   "stateUnknown": "無法偵測",
+  "stateNotOpened": "無工作階段",
   "statusLoaded": "已載入：進行中 {0} 筆、待開工 {1} 筆、已完成 {2} 筆",
   "statusRefreshed": "已重新整理（{0}）",
   "step": {
@@ -26,22 +27,22 @@
   "openRunning": "正在開啟所選的工作階段…",
   "openNothingTicked": "請先勾選要開啟的任務",
   "openDone": "已開啟 {0} 個",
-  "openDryRun": "試跑完成：會開啟 {0} 個（沒有真的開啟）",
+  "openDoneNew": "已開啟 {0} 個新的工作階段",
+  "openDoneBoth": "已重新開啟 {0} 個、開啟 {1} 個新的工作階段",
+  "openDryRun": "試跑完成：會重新開啟 {0} 個、開啟 {1} 個新的工作階段（沒有真的開啟，任務也沒有變更）",
   "openNothing": "沒有可開啟的工作階段",
-  "openSkipped": "，略過 {0} 個（{1}）",
+  "openSkipped": "，略過 {0} 個：{1}",
+  "openNotAttached": "；{0}沒有接上工作階段（{1} 秒內沒有找到，或同一次開啟裡有同一個工具、同一個資料夾的任務），下次收工記錄時會依單號接上",
+  "openBriefs": "；新的工作階段會等您下指令，任務說明在 tasks\\<任務編號>.brief.md",
   "openFailed": "開啟失敗：{0}",
-  "startRunning": "正在開工…",
-  "startNeedTask": "請先選一筆待開工任務",
-  "startNeedFolder": "請先選擇工作資料夾",
-  "startDone": "已開工：{0}",
+  "taskName": "「{0}」",
+  "startRunning": "正在開工並開啟工作階段…",
+  "startNeedTask": "請先勾選或選一筆待開工任務",
+  "startDone": "已開工 {0} 筆：{1}。沒有開啟工作階段；要開啟時，在「進行中」勾選後按「開啟所選」",
+  "startNothing": "沒有任務開工",
   "startWaiting": "已開啟，正在等待新的工作階段出現（最多 {0} 秒）…",
-  "startFound": "已開工：{0}（已接上新的工作階段）",
-  "startNotFound": "已開啟 {0}，但 {1} 秒內沒有找到新的工作階段：任務維持待開工，下次收工記錄時會依單號接上",
-  "startDryRun": "試跑完成：會在 {0} 開工（沒有真的開啟）",
-  "startDryRunWait": "試跑完成：會在 {0} 開啟工作階段，等您下指令（沒有真的開啟）",
-  "startOpened": "已開啟「{0}」的工作階段，等您下指令；任務說明在 {1}",
-  "startOpenedFound": "已開啟「{0}」並接上新的工作階段，等您下指令；任務說明在 {1}",
   "startFailed": "開工失敗：{0}",
+  "choiceSaveFailed": "資料夾或工具沒有儲存：{0}",
   "saveRunning": "正在收工記錄…",
   "saveDone": "收工記錄完成：記錄了 {0} 個工作階段，可到左側「收工紀錄」查看",
   "saveSummaryFailed": "摘要失敗但清單已記錄（{0}）：可到左側「收工紀錄」查看",
@@ -73,8 +74,6 @@
   "missionNotSaved": "；{0} 個附件沒有存下來，原因寫在 INFO.TXT",
   "missionRunningSession": "。執行中的工作階段開啟時還沒有這個資料夾的存取權，要它讀取的話，請把路徑告訴它：{0}",
   "missionCreateFailed": "建立 Mission 資料夾失敗：{0}",
-  "startOpenedMission": "已開啟「{0}」的工作階段，等您下指令；任務說明在 {1}，Mission 資料夾在 {2}",
-  "startOpenedFoundMission": "已開啟「{0}」並接上新的工作階段，等您下指令；任務說明在 {1}，Mission 資料夾在 {2}",
   "mailAttached": "，併入既有任務 {0} 筆",
   "mailClassifyFailed": "（分類失敗：{0}）",
   "mailFailed": "收信失敗：{0}",
@@ -139,7 +138,7 @@
     "badSection": "--section 只能是 general、start、tools、mail 或 categories",
     "badMailState": "--mail-state 只能是 connected、needs-auth、not-found、signed-out、no-claude 或 unknown",
     "selectNeedsId": "--select 後面要接任務編號",
-    "badSelfTest": "--self-test 只能是 open、start 或 mail",
+    "badSelfTest": "--self-test 只能是 open、start、activate 或 mail",
     "badTheme": "--theme 只能是 light 或 dark",
     "badSize": "--size 的格式像 900x600",
     "selfTestNeedsDryRun": "--self-test 只能和 --dry-run 一起使用",
@@ -159,11 +158,11 @@
   "capListSessions": "列出工作階段",
   "capDetectRunning": "偵測執行中",
   "capResume": "恢復",
-  "capStart": "開工（帶入提示）",
+  "capStart": "開新工作階段（帶入提示）",
   "capPreset": "預先指定工作階段 ID",
   "toolNote": {
-    "codex": "無法偵測是否執行中：清單顯示「無法偵測」，「全選未開啟」不會勾它。收工記錄時記錄 24 小時內有活動、來源為 cli 的 Codex 工作階段。開工時無法預先指定 ID，開啟後約 60 秒內尋找新的工作階段。",
-    "antigravity": "使用 agy 終端機版（不是 IDE）。開工時無法預先指定 ID，開啟後約 60 秒內尋找新的對話。",
+    "codex": "無法偵測是否執行中：清單顯示「無法偵測」，「全選未開啟」不會勾它。收工記錄時記錄 24 小時內有活動、來源為 cli 的 Codex 工作階段。開新工作階段時無法預先指定 ID，開啟後約 60 秒內尋找新的工作階段。",
+    "antigravity": "使用 agy 終端機版（不是 IDE）。開新工作階段時無法預先指定 ID，開啟後約 60 秒內尋找新的對話。",
     "opencode": "這台電腦沒有安裝 OpenCode，它的指令無法驗證；等安裝並確認之後再補上支援。"
   },
   "toolNotRecorded": "{0}（{1}）",
@@ -200,7 +199,7 @@
     "transcript-missing": "找不到對話紀錄",
     "unknown": "找不到任務",
     "unknown-task": "找不到這筆任務",
-    "not-pending": "這筆任務已不是待開工",
+    "not-pending": "這筆任務已不是待開工，或已經有工作階段",
     "no-cwd": "沒有指定工作資料夾",
     "bad-root": "資料根目錄不存在",
     "tool-not-supported": "此工具不支援",
@@ -242,7 +241,7 @@
       "folder": "工作資料夾",
       "folderPlaceholder": "選填，開工時也可以再選",
       "description": "說明",
-      "descriptionPlaceholder": "選填：要做什麼、注意事項。開工時會寫進給代理工具的任務說明。"
+      "descriptionPlaceholder": "選填：要做什麼、注意事項。開啟工作階段時會寫進給代理工具的任務說明。"
     },
     "common": {
       "cancel": "取消",
@@ -276,7 +275,7 @@
       "settings": "設定"
     },
     "banner": {
-      "dryRun": "試跑模式：「開啟所選」與「開工」只會顯示將執行的指令，不會開啟任何視窗。其他動作（標為完成、恢復、新增任務、收信、建立 Mission 資料夾、收工記錄、儲存設定）仍會真的執行並寫入資料。"
+      "dryRun": "試跑模式：只有開啟終端機是模擬的。「開啟所選」與「開工並開啟」只會顯示將執行的指令，不會開啟任何視窗，也不會變更任務。其他動作（開工、標為完成、恢復、新增任務、收信、建立 Mission 資料夾、收工記錄、儲存設定）仍會真的執行並寫入資料。"
     },
     "active": {
       "title": "進行中",
@@ -285,6 +284,13 @@
       "layout": "版面",
       "layoutGrid": "2x2 分割",
       "layoutTabs": "每個一個分頁",
+      "openIn": "開在",
+      "openInNew": "新視窗",
+      "openInNewTip": "開一個新的 Windows Terminal 視窗，依「版面」排列。",
+      "openInWindow": "現有視窗",
+      "openInWindowTip": "在最近使用的 Windows Terminal 視窗裡開新的分頁，依「版面」排列。沒有執行中的 Windows Terminal 時，改開新視窗。",
+      "openInPane": "目前窗格",
+      "openInPaneTip": "在最近使用的 Windows Terminal 視窗裡，把有焦點的窗格分割給每個新的工作階段（方向由 Windows Terminal 依窗格的寬高決定，和 Alt+Shift+D 一樣），不套用「版面」。適合加開一兩個工作階段：每次分割都會把有焦點的窗格切成一半。沒有執行中的 Windows Terminal 時，改開新視窗。",
       "colState": "狀態",
       "colTool": "工具",
       "colLastActivity": "最後活動",
@@ -296,7 +302,8 @@
       "nothingYet": "（尚無記錄）",
       "openFolder": "開啟資料夾",
       "noFolder": "這筆任務沒有工作資料夾",
-      "folderMissing": "工作資料夾已不存在：{0}"
+      "folderMissing": "工作資料夾已不存在：{0}",
+      "notOpenedHint": "這筆任務還沒有工作階段。選好它的工作資料夾和工具後，勾選它按「開啟所選」，就會開一個新的工作階段。"
     },
     "mission": {
       "title": "Mission 資料夾",
@@ -329,7 +336,10 @@
       "folder": "工作資料夾",
       "tool": "工具",
       "start": "開工",
-      "detailHint": "在上方選一筆任務，這裡會顯示信件摘要或說明，下方可以選資料夾開工。",
+      "startTip": "把勾選的任務（沒有勾選時是選取的那一筆）移到「進行中」，只改變狀態，不開啟工作階段",
+      "startOpen": "開工並開啟",
+      "startOpenTip": "勾選的任務（沒有勾選時是選取的那一筆）各開一個新的工作階段，全部在同一次 Windows Terminal 裡，依「版面」排列",
+      "detailHint": "在上方選一筆任務，這裡會顯示信件摘要或說明，下方可以選它的工作資料夾和工具。",
       "description": "說明",
       "noDescription": "（沒有說明）",
       "mailSummary": "信件摘要",
@@ -498,11 +508,11 @@
       "title": "設定",
       "subtitle": "資料資料夾、開工方式、工具、收信與類別；按一次「儲存設定」會寫入所有區塊",
       "save": "儲存設定",
-      "autoStartTitle": "開工後自動讀取任務說明並開始",
-      "autoStartOff": "關閉（預設）：開工只開啟工作階段，任務說明寫在 tasks\\<任務編號>.brief.md，等您自己下指令。",
-      "autoStartOn": "開啟：工作階段一開就讀取任務說明，照著開始做。",
+      "autoStartTitle": "新的工作階段自動讀取任務說明並開始",
+      "autoStartOff": "關閉（預設）：為任務開啟新的工作階段時（「開工並開啟」，或在「進行中」開啟還沒有工作階段的任務），只開啟它，任務說明寫在 tasks\\<任務編號>.brief.md，等您自己下指令。",
+      "autoStartOn": "開啟：新的工作階段一開就讀取任務說明，照著開始做。",
       "appliesOnSave": "按「儲存設定」後生效",
-      "toolsHint": "沒有偵測到的工具不能啟用。執行檔路徑留空時自動尋找。額外啟動參數只用在開啟與開工，只能有英數字、空白和 _ = - . / : \\；執行檔路徑不能含 ; \" ' ` | & < >。",
+      "toolsHint": "沒有偵測到的工具不能啟用。執行檔路徑留空時自動尋找。額外啟動參數只用在重新開啟與開新工作階段，只能有英數字、空白和 _ = - . / : \\；執行檔路徑不能含 ; \" ' ` | & < >。",
       "detected": "已偵測",
       "notDetected": "未偵測",
       "enableTip": "啟用（沒有偵測到時不能啟用）",
@@ -515,7 +525,7 @@
       "languageTitle": "介面語言",
       "languageHint": "變更後在下次啟動時生效。收工記錄與信件的摘要、任務說明和 Mission 資料夾的內容也會用這個語言寫。",
       "defaultToolTitle": "新任務的預設工具",
-      "defaultToolHint": "「開工」預設用這個工具，也可以在開工列臨時換一個。收工記錄的摘要與收信一律使用 Claude Code（收信要用它的 Gmail 連接器）；沒有偵測到 Claude Code 時這兩個按鈕會停用。"
+      "defaultToolHint": "任務的新工作階段預設用這個工具；每個任務也可以在它的資料夾旁邊選別的工具，會記在任務裡。收工記錄的摘要與收信一律使用 Claude Code（收信要用它的 Gmail 連接器）；沒有偵測到 Claude Code 時這兩個按鈕會停用。"
     }
   },
   "setup": {
@@ -563,7 +573,7 @@
       "statusNew": "這個資料夾還不存在，按「完成」時會建立。",
       "statusEmpty": "這個資料夾已經存在，按「完成」時會補上缺少的東西。",
       "statusData": "這個資料夾已經有資料（settings.json、類別檔或 tasks 資料夾），會直接沿用。已經存在的檔案都會保留，絕不覆寫。",
-      "warnQuoting": "這個路徑含有空白、引號或分號，「開工」無法從這種資料資料夾開啟工作階段；可以的話請改用不含這些字元的路徑。",
+      "warnQuoting": "這個路徑含有空白、引號或分號，無法從這種資料資料夾為任務開新的工作階段；可以的話請改用不含這些字元的路徑。",
       "error": {
         "empty": "請輸入資料夾",
         "relative": "請輸入從磁碟機開始的完整路徑，例如 D:\\AgentBoard",
@@ -585,8 +595,8 @@
       "continueWarning": "沒有它也可以繼續，但收工摘要與收信都需要 Claude Code，在安裝並登入之前會維持停用。"
     },
     "tools": {
-      "intro": "選擇工作階段可以使用哪些代理工具，以及「開工」預設用哪一個。只有這台電腦上找得到的工具才能開啟。",
-      "none": "沒有開啟任何工具：可以新增任務，但不能開工。"
+      "intro": "選擇工作階段可以使用哪些代理工具，以及任務的新工作階段預設用哪一個。只有這台電腦上找得到的工具才能開啟。",
+      "none": "沒有開啟任何工具：可以新增任務和開工，但不能開啟工作階段。"
     },
     "terminal": {
       "intro": "工作階段會在 Windows Terminal 裡開啟，並以 PowerShell 執行。這一頁只在 PATH 上尋找它們，不會啟動任何程式。",
@@ -598,10 +608,10 @@
       "shellPwsh": "PowerShell 7（pwsh）",
       "shellPowerShell": "Windows PowerShell（powershell）",
       "uses": "工作階段會在 {0} 中執行。",
-      "wtMissing": "找不到 Windows Terminal：請從 Microsoft Store 安裝，或執行「winget install Microsoft.WindowsTerminal」。在那之前無法開啟工作階段，也無法開工。",
-      "noShell": "找不到任何 PowerShell：請執行「winget install Microsoft.PowerShell」安裝 PowerShell 7。在那之前無法開啟工作階段，也無法開工。",
-      "pwshMissing": "找不到 PowerShell 7（pwsh）：請改選「自動」，或執行「winget install Microsoft.PowerShell」安裝。在那之前無法開啟工作階段，也無法開工。",
-      "powershellMissing": "找不到 Windows PowerShell：請改選「自動」或 PowerShell 7。在那之前無法開啟工作階段，也無法開工。"
+      "wtMissing": "找不到 Windows Terminal：請從 Microsoft Store 安裝，或執行「winget install Microsoft.WindowsTerminal」。在那之前無法開啟工作階段（「開工」只改變狀態，照常可用）。",
+      "noShell": "找不到任何 PowerShell：請執行「winget install Microsoft.PowerShell」安裝 PowerShell 7。在那之前無法開啟工作階段（「開工」只改變狀態，照常可用）。",
+      "pwshMissing": "找不到 PowerShell 7（pwsh）：請改選「自動」，或執行「winget install Microsoft.PowerShell」安裝。在那之前無法開啟工作階段（「開工」只改變狀態，照常可用）。",
+      "powershellMissing": "找不到 Windows PowerShell：請改選「自動」或 PowerShell 7。在那之前無法開啟工作階段（「開工」只改變狀態，照常可用）。"
     },
     "mail": {
       "intro": "收信會把 Gmail 裡的任務信變成待開工任務；它透過 Claude Code 的 Gmail 連接器唯讀讀取信件。",

@@ -41,18 +41,43 @@ public static class TerminalShell
 /// <summary>grid: up to 4 panes per tab (2x2); tabs: one tab per pane.</summary>
 public enum PaneLayout { Grid, Tabs }
 
+/// <summary>
+/// Where a launch opens its panes: a new window (the default), the most recently used window (new tabs there, in the
+/// layout), or that window's focused pane, split once per new pane (the layout does not apply).
+/// </summary>
+public enum PaneTarget { NewWindow, LastWindow, FocusedPane }
+
+/// <summary>The "openIn" setting: new, window or pane (<see cref="PaneTarget"/>); anything else counts as new.</summary>
+public static class TerminalOpenIn
+{
+    public const string New = "new";
+    public const string Window = "window";
+    public const string Pane = "pane";
+    public static readonly IReadOnlyList<string> Choices = [New, Window, Pane];
+
+    public static string Normalize(string? setting) =>
+        Choices.FirstOrDefault(c => string.Equals(c, (setting ?? "").Trim(), StringComparison.OrdinalIgnoreCase)) ?? New;
+
+    public static PaneTarget TargetOf(string? setting) => Normalize(setting) switch
+    {
+        Window => PaneTarget.LastWindow,
+        Pane => PaneTarget.FocusedPane,
+        _ => PaneTarget.NewWindow,
+    };
+}
+
 /// <summary>Opens terminal panes. Only Windows Terminal is implemented.</summary>
 public interface ITerminalLauncher
 {
     bool IsSupported { get; }
 
     /// <summary>The full command line that <see cref="Launch"/> starts, for display and dry runs (e.g. "wt nt ...").</summary>
-    string Describe(IReadOnlyList<PaneSpec> panes, PaneLayout layout);
+    string Describe(IReadOnlyList<PaneSpec> panes, PaneLayout layout, PaneTarget target = PaneTarget.NewWindow);
 
-    void Launch(IReadOnlyList<PaneSpec> panes, PaneLayout layout);
+    void Launch(IReadOnlyList<PaneSpec> panes, PaneLayout layout, PaneTarget target = PaneTarget.NewWindow);
 }
 
-/// <summary>The Windows Terminal (wt) command line for restoring and starting tasks, as pure string building.</summary>
+/// <summary>The Windows Terminal (wt) command line for restoring and starting tasks, as pure string building (and the check whether wt runs).</summary>
 public static class WindowsTerminalCommand
 {
     /// <summary>
@@ -73,15 +98,19 @@ public static class WindowsTerminalCommand
 
     /// <summary>
     /// The single argument string handed to wt: segments joined by ' ; '. grid: new tab, vertical split, horizontal
-    /// split, focus left and horizontal split, then a new tab every 4 panes. tabs: a new tab per pane.
+    /// split, focus left and horizontal split, then a new tab every 4 panes. tabs: a new tab per pane. For the last used
+    /// window the same segments follow "-w last". For its focused pane every pane is a split of the pane in focus (each
+    /// new pane takes the focus) without -V or -H, so Windows Terminal picks the direction from the pane's width and
+    /// height (SplitDirection::Automatic in its AppCommandlineArgs.cpp, as Alt+Shift+D does); the layout does not apply.
     /// </summary>
-    public static string Arguments(IReadOnlyList<PaneSpec> panes, PaneLayout layout)
+    public static string Arguments(IReadOnlyList<PaneSpec> panes, PaneLayout layout, PaneTarget target = PaneTarget.NewWindow)
     {
         var segments = new List<string>();
         for (var i = 0; i < panes.Count; i++)
         {
             var pane = Pane(panes[i]);
-            if (layout == PaneLayout.Tabs || i % 4 == 0) segments.Add("nt " + pane);
+            if (target == PaneTarget.FocusedPane) segments.Add("sp " + pane);
+            else if (layout == PaneLayout.Tabs || i % 4 == 0) segments.Add("nt " + pane);
             else if (i % 4 == 1) segments.Add("sp -V " + pane);
             else if (i % 4 == 2) segments.Add("sp -H " + pane);
             else
@@ -90,25 +119,47 @@ public static class WindowsTerminalCommand
                 segments.Add("sp -H " + pane);
             }
         }
-        return string.Join(" ; ", segments);
+        var arguments = string.Join(" ; ", segments);
+        return target == PaneTarget.NewWindow ? arguments : "-w last " + arguments;
+    }
+
+    /// <summary>
+    /// The target a launch really uses: an existing window only while a Windows Terminal process runs. Without one,
+    /// "-w last" would make a new window (and a split there would come next to an extra default tab), so a new window it
+    /// is, exactly as with <see cref="PaneTarget.NewWindow"/>.
+    /// </summary>
+    public static PaneTarget Effective(PaneTarget target, Func<bool> terminalRunning) =>
+        target == PaneTarget.NewWindow || terminalRunning() ? target : PaneTarget.NewWindow;
+
+    /// <summary>Whether a Windows Terminal process runs. Only reads the process list; starts nothing.</summary>
+    public static bool IsRunning()
+    {
+        var found = Process.GetProcessesByName("WindowsTerminal");
+        foreach (var p in found) p.Dispose();
+        return found.Length > 0;
     }
 }
 
 /// <summary>
 /// Starts wt the way "Start-Process wt -ArgumentList $string" does: ShellExecute with one argument string.
 /// This path launches real Terminal windows; it is never exercised by the tests (dry runs use <see cref="DryRunTerminalLauncher"/>).
+/// <paramref name="terminalRunning"/> (default: <see cref="WindowsTerminalCommand.IsRunning"/>) decides whether an existing window can be reached.
 /// </summary>
 [SupportedOSPlatform("windows")]
-public sealed class WindowsTerminalLauncher : ITerminalLauncher
+public sealed class WindowsTerminalLauncher(Func<bool>? terminalRunning = null) : ITerminalLauncher
 {
+    readonly Func<bool> _running = terminalRunning ?? WindowsTerminalCommand.IsRunning;
+
     public bool IsSupported => true;
 
-    public string Describe(IReadOnlyList<PaneSpec> panes, PaneLayout layout) => "wt " + WindowsTerminalCommand.Arguments(panes, layout);
+    public string Describe(IReadOnlyList<PaneSpec> panes, PaneLayout layout, PaneTarget target = PaneTarget.NewWindow) =>
+        "wt " + WindowsTerminalCommand.Arguments(panes, layout, WindowsTerminalCommand.Effective(target, _running));
 
-    public void Launch(IReadOnlyList<PaneSpec> panes, PaneLayout layout)
+    public void Launch(IReadOnlyList<PaneSpec> panes, PaneLayout layout, PaneTarget target = PaneTarget.NewWindow)
     {
         if (panes.Count == 0) return;
-        var psi = new ProcessStartInfo("wt") { Arguments = WindowsTerminalCommand.Arguments(panes, layout), UseShellExecute = true };
+        var arguments = WindowsTerminalCommand.Arguments(panes, layout, WindowsTerminalCommand.Effective(target, _running));
+        var psi = new ProcessStartInfo("wt") { Arguments = arguments, UseShellExecute = true };
         using var _ = Process.Start(psi);
     }
 }
@@ -120,19 +171,27 @@ public sealed class DryRunTerminalLauncher(ITerminalLauncher describer) : ITermi
 
     public List<string> Described { get; } = [];
 
-    public string Describe(IReadOnlyList<PaneSpec> panes, PaneLayout layout) => describer.Describe(panes, layout);
+    public string Describe(IReadOnlyList<PaneSpec> panes, PaneLayout layout, PaneTarget target = PaneTarget.NewWindow) =>
+        describer.Describe(panes, layout, target);
 
-    public void Launch(IReadOnlyList<PaneSpec> panes, PaneLayout layout) => Described.Add(Describe(panes, layout));
+    public void Launch(IReadOnlyList<PaneSpec> panes, PaneLayout layout, PaneTarget target = PaneTarget.NewWindow) =>
+        Described.Add(Describe(panes, layout, target));
 }
 
-/// <summary>Builds the Windows Terminal command without launching it; usable on any OS (tests, dry runs).</summary>
-public sealed class WindowsTerminalDescriber : ITerminalLauncher
+/// <summary>
+/// Builds the Windows Terminal command without launching it, exactly as <see cref="WindowsTerminalLauncher"/> would start
+/// it (with the same check for a running Windows Terminal); usable on any OS (tests, dry runs).
+/// </summary>
+public sealed class WindowsTerminalDescriber(Func<bool>? terminalRunning = null) : ITerminalLauncher
 {
+    readonly Func<bool> _running = terminalRunning ?? WindowsTerminalCommand.IsRunning;
+
     public bool IsSupported => true;
 
-    public string Describe(IReadOnlyList<PaneSpec> panes, PaneLayout layout) => "wt " + WindowsTerminalCommand.Arguments(panes, layout);
+    public string Describe(IReadOnlyList<PaneSpec> panes, PaneLayout layout, PaneTarget target = PaneTarget.NewWindow) =>
+        "wt " + WindowsTerminalCommand.Arguments(panes, layout, WindowsTerminalCommand.Effective(target, _running));
 
-    public void Launch(IReadOnlyList<PaneSpec> panes, PaneLayout layout) =>
+    public void Launch(IReadOnlyList<PaneSpec> panes, PaneLayout layout, PaneTarget target = PaneTarget.NewWindow) =>
         throw new InvalidOperationException("This launcher only describes commands.");
 }
 
@@ -141,9 +200,9 @@ public sealed class UnsupportedTerminalLauncher : ITerminalLauncher
 {
     public bool IsSupported => false;
 
-    public string Describe(IReadOnlyList<PaneSpec> panes, PaneLayout layout) => "";
+    public string Describe(IReadOnlyList<PaneSpec> panes, PaneLayout layout, PaneTarget target = PaneTarget.NewWindow) => "";
 
-    public void Launch(IReadOnlyList<PaneSpec> panes, PaneLayout layout) =>
+    public void Launch(IReadOnlyList<PaneSpec> panes, PaneLayout layout, PaneTarget target = PaneTarget.NewWindow) =>
         throw new PlatformNotSupportedException("Opening terminal panes is not supported on this OS yet.");
 }
 

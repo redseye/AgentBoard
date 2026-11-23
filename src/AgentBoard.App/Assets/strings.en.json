@@ -3,13 +3,14 @@
   "titleDryRun": "AgentBoard (dry run)",
   "activeSubtitle": "{0} tasks, {1} running",
   "activeSubtitle_one": "1 task, {1} running",
-  "pendingSubtitle": "{0} tasks; select one and start it below",
-  "pendingSubtitle_one": "1 task; select it and start it below",
+  "pendingSubtitle": "{0} tasks; tick or select tasks, then press “Start”",
+  "pendingSubtitle_one": "1 task; select it, then press “Start”",
   "doneSubtitle": "{0} tasks; restore one to Active or To start",
   "doneSubtitle_one": "1 task; restore it to Active or To start",
   "stateRunning": "Running",
   "stateClosed": "Closed",
   "stateUnknown": "Unknown",
+  "stateNotOpened": "No session",
   "statusLoaded": "Loaded: {0} active, {1} to start, {2} done",
   "statusRefreshed": "Refreshed ({0})",
   "step": {
@@ -30,22 +31,24 @@
   "openRunning": "Opening the selected sessions…",
   "openNothingTicked": "Tick the tasks to open first",
   "openDone": "Opened {0}",
-  "openDryRun": "Dry run: would open {0} (nothing was opened)",
+  "openDoneNew": "Opened {0} new sessions",
+  "openDoneNew_one": "Opened 1 new session",
+  "openDoneBoth": "Reopened {0} and opened {1} new",
+  "openDryRun": "Dry run: would reopen {0} and open {1} new (nothing was opened and no task was changed)",
   "openNothing": "No sessions to open",
-  "openSkipped": ", skipped {0} ({1})",
+  "openSkipped": ", skipped {0}: {1}",
+  "openNotAttached": "; no session attached to {0} (none found within {1} s, or another task of this launch has the same tool and folder): the next day-end record attaches it by its ticket",
+  "openBriefs": "; new sessions wait for your instructions, each brief is in tasks\\<task id>.brief.md",
   "openFailed": "Could not open: {0}",
-  "startRunning": "Starting…",
-  "startNeedTask": "Select a task to start first",
-  "startNeedFolder": "Choose a working folder first",
-  "startDone": "Started: {0}",
+  "taskName": "“{0}”",
+  "startRunning": "Starting and opening sessions…",
+  "startNeedTask": "Tick or select a task to start first",
+  "startDone": "Started {0} tasks: {1}. No session was opened; to open them, tick them under Active and press “Open selected”",
+  "startDone_one": "Started 1 task: {1}. No session was opened; to open one, tick it under Active and press “Open selected”",
+  "startNothing": "No task was started",
   "startWaiting": "Opened; waiting for the new session to appear (up to {0} s)…",
-  "startFound": "Started: {0} (connected to the new session)",
-  "startNotFound": "{0} was opened, but no new session appeared within {1} s: the task stays in To start and the next day-end record attaches it by its ticket",
-  "startDryRun": "Dry run: would start in {0} (nothing was opened)",
-  "startDryRunWait": "Dry run: would open a session in {0} that waits for your instructions (nothing was opened)",
-  "startOpened": "Opened a session for “{0}”; it waits for your instructions. The brief is in {1}",
-  "startOpenedFound": "Opened “{0}” and connected to the new session; it waits for your instructions. The brief is in {1}",
   "startFailed": "Could not start: {0}",
+  "choiceSaveFailed": "The folder or tool was not saved: {0}",
   "saveRunning": "Saving the day-end record…",
   "saveDone": "Day-end record saved: {0} sessions recorded; see “Day-end records” on the left",
   "saveDone_one": "Day-end record saved: 1 session recorded; see “Day-end records” on the left",
@@ -82,8 +85,6 @@
   "missionNotSaved_one": "; 1 attachment was not saved (INFO.TXT says why)",
   "missionRunningSession": ". The open session was started without access to this folder; if it should read it, tell it the path: {0}",
   "missionCreateFailed": "Creating the Mission folder failed: {0}",
-  "startOpenedMission": "Opened a session for “{0}”; it waits for your instructions. The brief is in {1}, the Mission folder is {2}",
-  "startOpenedFoundMission": "Opened “{0}” and connected to the new session; it waits for your instructions. The brief is in {1}, the Mission folder is {2}",
   "mailAttached": ", {0} added to existing tasks",
   "mailClassifyFailed": " (classification failed: {0})",
   "mailFailed": "Fetching mail failed: {0}",
@@ -148,7 +149,7 @@
     "badSection": "--section must be general, start, tools, mail or categories",
     "badMailState": "--mail-state must be connected, needs-auth, not-found, signed-out, no-claude or unknown",
     "selectNeedsId": "--select needs a task id",
-    "badSelfTest": "--self-test must be open, start or mail",
+    "badSelfTest": "--self-test must be open, start, activate or mail",
     "badTheme": "--theme must be light or dark",
     "badSize": "--size must look like 900x600",
     "selfTestNeedsDryRun": "--self-test only works together with --dry-run",
@@ -168,11 +169,11 @@
   "capListSessions": "List sessions",
   "capDetectRunning": "Detect running",
   "capResume": "Resume",
-  "capStart": "Start with a prompt",
+  "capStart": "New session with a prompt",
   "capPreset": "Preset session ID",
   "toolNote": {
-    "codex": "Cannot tell whether a session is running: the list shows “Unknown” and “Select all closed” skips it. A day-end record includes Codex sessions from the CLI with activity in the last 24 hours. Starting cannot preset an ID, so the new session is looked up for about 60 seconds after it opens.",
-    "antigravity": "Uses the agy terminal version (not the IDE). Starting cannot preset an ID, so the new conversation is looked up for about 60 seconds after it opens.",
+    "codex": "Cannot tell whether a session is running: the list shows “Unknown” and “Select all closed” skips it. A day-end record includes Codex sessions from the CLI with activity in the last 24 hours. A new session cannot get a preset ID, so it is looked up for about 60 seconds after it opens.",
+    "antigravity": "Uses the agy terminal version (not the IDE). A new conversation cannot get a preset ID, so it is looked up for about 60 seconds after it opens.",
     "opencode": "OpenCode is not installed on this computer, so its commands cannot be verified; support follows once it is installed and checked."
   },
   "toolNotRecorded": "{0} ({1})",
@@ -212,7 +213,7 @@
     "transcript-missing": "no transcript found",
     "unknown": "task not found",
     "unknown-task": "this task was not found",
-    "not-pending": "this task is no longer to start",
+    "not-pending": "this task is no longer to start, or it has a session already",
     "no-cwd": "no working folder chosen",
     "bad-root": "the data folder does not exist",
     "tool-not-supported": "not supported by this tool",
@@ -254,7 +255,7 @@
       "folder": "Working folder",
       "folderPlaceholder": "Optional; you can also choose one when you start",
       "description": "Description",
-      "descriptionPlaceholder": "Optional: what needs doing and what to watch out for. It goes into the task brief when you start."
+      "descriptionPlaceholder": "Optional: what needs doing and what to watch out for. It goes into the task brief when a session is opened for it."
     },
     "common": {
       "cancel": "Cancel",
@@ -288,7 +289,7 @@
       "settings": "Settings"
     },
     "banner": {
-      "dryRun": "Dry run: “Open selected” and “Start” only show the command they would run and open no window. Everything else (Mark done, Restore, Add task, Fetch mail, Create Mission folder, Save day-end record, Save settings) still runs and writes data."
+      "dryRun": "Dry run: only opening terminals is simulated. “Open selected” and “Start and open” only show the command they would run, open no window and change no task. Everything else (Start, Mark done, Restore, Add task, Fetch mail, Create Mission folder, Save day-end record, Save settings) still runs and writes data."
     },
     "active": {
       "title": "Active",
@@ -297,6 +298,13 @@
       "layout": "Layout",
       "layoutGrid": "2×2 grid",
       "layoutTabs": "One tab each",
+      "openIn": "Open in",
+      "openInNew": "New window",
+      "openInNewTip": "Opens a new Windows Terminal window, arranged by the layout.",
+      "openInWindow": "Existing window",
+      "openInWindowTip": "Opens new tabs, arranged by the layout, in the Windows Terminal window used most recently. With no Windows Terminal running, a new window instead.",
+      "openInPane": "Current pane",
+      "openInPaneTip": "Splits the focused pane of the Windows Terminal window used most recently, once for each new session (Windows Terminal picks the direction from the pane's width and height, as Alt+Shift+D does); the layout does not apply. Best for adding one or two sessions: each split halves the focused pane. With no Windows Terminal running, a new window instead.",
       "colState": "State",
       "colTool": "Tool",
       "colLastActivity": "Last activity",
@@ -308,7 +316,8 @@
       "nothingYet": "(nothing recorded yet)",
       "openFolder": "Open folder",
       "noFolder": "This task has no working folder",
-      "folderMissing": "The working folder no longer exists: {0}"
+      "folderMissing": "The working folder no longer exists: {0}",
+      "notOpenedHint": "This task has no session yet. Choose its working folder and tool, then tick it and press “Open selected” to open a new session."
     },
     "mission": {
       "title": "Mission folder",
@@ -341,7 +350,10 @@
       "folder": "Working folder",
       "tool": "Tool",
       "start": "Start",
-      "detailHint": "Select a task above to see its mail summary or description here; choose a folder below to start it.",
+      "startTip": "Moves the ticked tasks (none ticked: the selected one) to Active; only the status changes, no session is opened",
+      "startOpen": "Start and open",
+      "startOpenTip": "Opens a new session for each ticked task (none ticked: the selected one), all in one Windows Terminal launch, arranged by the layout",
+      "detailHint": "Select a task above to see its mail summary or description here; choose its working folder and tool below.",
       "description": "Description",
       "noDescription": "(no description)",
       "mailSummary": "Mail summary",
@@ -510,9 +522,9 @@
       "title": "Settings",
       "subtitle": "The data folder, how tasks start, the tools, mail and categories; one Save writes every section",
       "save": "Save settings",
-      "autoStartTitle": "Read the task brief and begin right after Start",
-      "autoStartOff": "Off (default): Start only opens the session. The brief is written to tasks\\<task id>.brief.md and the session waits for your instructions.",
-      "autoStartOn": "On: the session reads the brief as soon as it opens and starts working on it.",
+      "autoStartTitle": "New sessions read the task brief and begin",
+      "autoStartOff": "Off (default): a new session opened for a task (“Start and open”, or opening a task under Active that has no session) only opens. The brief is written to tasks\\<task id>.brief.md and the session waits for your instructions.",
+      "autoStartOn": "On: a new session reads the brief as soon as it opens and starts working on it.",
       "appliesOnSave": "Takes effect when you press “Save settings”",
       "toolsHint": "Tools that were not detected cannot be enabled. Leave the executable path empty to find it automatically. Extra arguments are used only to open and start sessions and may contain only letters, digits, spaces and _ = - . / : \\; the executable path may not contain ; \" ' ` | & < >.",
       "detected": "Detected",
@@ -527,7 +539,7 @@
       "languageTitle": "Language",
       "languageHint": "Takes effect the next time the app starts. Day-end and mail summaries, task briefs and Mission folders are written in this language too.",
       "defaultToolTitle": "Default tool for new tasks",
-      "defaultToolHint": "“Start” uses this tool; you can pick another one in the start bar. Day-end summaries and Fetch mail always use Claude Code (Fetch mail needs its Gmail connector), so both buttons are disabled when Claude Code is not detected."
+      "defaultToolHint": "New sessions of tasks use this tool; each task can pick another one next to its folder, and keeps it. Day-end summaries and Fetch mail always use Claude Code (Fetch mail needs its Gmail connector), so both buttons are disabled when Claude Code is not detected."
     }
   },
   "setup": {
@@ -575,7 +587,7 @@
       "statusNew": "This folder does not exist yet; Finish creates it.",
       "statusEmpty": "This folder exists. Finish adds what is missing to it.",
       "statusData": "This folder already holds data (settings.json, a categories file or a tasks folder), so it is used as it is. Existing files are kept, never overwritten.",
-      "warnQuoting": "This path contains a space, a quote or a semicolon. Start cannot open sessions from such a data folder; choose a path without them if you can.",
+      "warnQuoting": "This path contains a space, a quote or a semicolon. New sessions for tasks cannot be opened from such a data folder; choose a path without them if you can.",
       "error": {
         "empty": "Enter a folder",
         "relative": "Enter a full path that starts with a drive, such as D:\\AgentBoard",
@@ -597,8 +609,8 @@
       "continueWarning": "You can continue without it, but day-end summaries and Fetch mail need Claude Code and stay disabled until it is installed and signed in."
     },
     "tools": {
-      "intro": "Choose which agent tools sessions may use, and which one Start uses by default. Only tools found on this computer can be turned on.",
-      "none": "No tool is turned on: you can add tasks, but not start them."
+      "intro": "Choose which agent tools sessions may use, and which one new sessions of tasks use by default. Only tools found on this computer can be turned on.",
+      "none": "No tool is turned on: you can add and start tasks, but not open sessions for them."
     },
     "terminal": {
       "intro": "Sessions open in Windows Terminal and run in PowerShell. This page only looks for them on PATH; nothing is started.",
@@ -610,10 +622,10 @@
       "shellPwsh": "PowerShell 7 (pwsh)",
       "shellPowerShell": "Windows PowerShell (powershell)",
       "uses": "Sessions will run in {0}.",
-      "wtMissing": "Windows Terminal was not found: install it from the Microsoft Store or with “winget install Microsoft.WindowsTerminal”. Sessions cannot be opened or started until then.",
-      "noShell": "No PowerShell was found: install PowerShell 7 with “winget install Microsoft.PowerShell”. Sessions cannot be opened or started until then.",
-      "pwshMissing": "PowerShell 7 (pwsh) was not found: choose Automatic, or install it with “winget install Microsoft.PowerShell”. Sessions cannot be opened or started until then.",
-      "powershellMissing": "Windows PowerShell was not found: choose Automatic or PowerShell 7. Sessions cannot be opened or started until then."
+      "wtMissing": "Windows Terminal was not found: install it from the Microsoft Store or with “winget install Microsoft.WindowsTerminal”. Sessions cannot be opened until then (“Start” only changes the status and still works).",
+      "noShell": "No PowerShell was found: install PowerShell 7 with “winget install Microsoft.PowerShell”. Sessions cannot be opened until then (“Start” only changes the status and still works).",
+      "pwshMissing": "PowerShell 7 (pwsh) was not found: choose Automatic, or install it with “winget install Microsoft.PowerShell”. Sessions cannot be opened until then (“Start” only changes the status and still works).",
+      "powershellMissing": "Windows PowerShell was not found: choose Automatic or PowerShell 7. Sessions cannot be opened until then (“Start” only changes the status and still works)."
     },
     "mail": {
       "intro": "Fetch mail turns task mail from Gmail into tasks to start. It reads the mail through Claude Code's Gmail connector, read-only.",

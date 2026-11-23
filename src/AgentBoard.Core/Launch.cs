@@ -126,7 +126,7 @@ public static class RestorePlanner
     }
 }
 
-/// <summary>Start task: a new interactive session for one pending task, with a brief, in a new terminal tab.</summary>
+/// <summary>Start task: a new interactive session, with a brief, for one task without a session (pending or active).</summary>
 public sealed class StartPlan
 {
     public string? Error { get; init; }
@@ -143,6 +143,8 @@ public sealed class StartPlan
     /// <summary>The task's Mission folder (full path) when it has one; the session may read it and is told about it.</summary>
     public string? MissionDir { get; init; }
     public PaneSpec? Pane { get; init; }
+
+    /// <summary>The command line of this pane alone, in a tab of its own (several plans open together with <see cref="StartTaskPlanner.ExecuteAsync"/>).</summary>
     public string Command { get; init; } = "";
 
     /// <summary>The plan as text lines: ERROR and the reason, or OPEN and COMMAND.</summary>
@@ -165,7 +167,7 @@ public static class StartTaskPlanner
         // Root is written unquoted into the pane command, so it must not need quoting.
         string? reason = root.IndexOfAny([' ', '"', '\'', ';']) >= 0 ? LaunchReasons.BadRoot
             : task is null ? LaunchReasons.UnknownTask
-            : !PmStatus.Is(task, PmStatus.Pending) || task.HasSession ? LaunchReasons.NotPending
+            : !PmStatus.Is(task, PmStatus.Pending) && !PmStatus.Is(task, PmStatus.Active) || task.HasSession ? LaunchReasons.NotPending
             : dir.Length == 0 ? LaunchReasons.NoCwd
             : !Directory.Exists(dir) ? LaunchReasons.CwdMissing
             : provider is null ? LaunchReasons.UnknownTool
@@ -195,57 +197,73 @@ public static class StartTaskPlanner
         };
     }
 
-    /// <summary>What happened after a launch: the session the task now holds, or null when none was found in time.</summary>
+    /// <summary>What happened to one task after a launch: the session it now holds, or null when it has none yet.</summary>
     public sealed record Outcome(string? SessionId);
 
     /// <summary>
-    /// Writes the brief and opens the tab. With a preset id the task becomes active with it at once. Otherwise the
-    /// provider is polled for a new session in that folder that appeared after the launch: found, the task becomes
-    /// active with it; not found within <paramref name="findFor"/>, the task stays pending (the next save attaches the
-    /// session by the ticket when the session's text names it, e.g. after reading the brief). A tool started without a
-    /// prompt may not write its session until the user types something, so it is more likely not to be found in time.
+    /// Writes every brief and opens all panes in one terminal launch, in <paramref name="layout"/> at <paramref name="target"/>:
+    /// the <paramref name="resumed"/> panes first, then one new pane per plan. Then every task is active in its folder; a
+    /// tool with a preset id gives it that session at once. For the other tools the provider is polled for a new session
+    /// in the task's folder that appeared after the launch, and one that is found is attached. A session is told apart
+    /// only by its tool and folder, so a task that shares both with another task of this launch is never polled for: one
+    /// session is never attached to two tasks. A task left without a session (that one, or none found within
+    /// <paramref name="findFor"/>) is attached by the next save, by its ticket, when the session's text names it (e.g.
+    /// after reading the brief). A tool started without a prompt may not write its session until the user types
+    /// something, so it is more likely not to be found in time. The outcomes are in the order of the plans.
     /// </summary>
-    public static async Task<Outcome> ExecuteAsync(StartPlan plan, TaskStore store, ITerminalLauncher terminal, IAgentProvider provider,
-        TimeSpan findFor, TimeSpan pollEvery, CancellationToken cancellationToken)
+    public static async Task<IReadOnlyList<Outcome>> ExecuteAsync(IReadOnlyList<StartPlan> plans, IReadOnlyList<PaneSpec> resumed, PaneLayout layout,
+        PaneTarget target, TaskStore store, ITerminalLauncher terminal, ProviderRegistry providers, TimeSpan findFor, TimeSpan pollEvery,
+        CancellationToken cancellationToken)
     {
-        if (plan.Error is not null || plan.Task is null || plan.Pane is null) throw new InvalidOperationException("The plan has an error.");
-        Directory.CreateDirectory(Path.GetDirectoryName(plan.BriefPath)!);
-        File.WriteAllText(plan.BriefPath, plan.Brief, PmJson.Utf8NoBom);
-
-        if (provider.Capabilities.PresetSessionId)
+        if (plans.Any(p => p.Error is not null || p.Task is null || p.Pane is null || providers.Get(p.Tool) is null))
+            throw new InvalidOperationException("A plan has an error.");
+        foreach (var plan in plans)
         {
-            terminal.Launch([plan.Pane], PaneLayout.Tabs);
-            Activate(plan, store, plan.SessionId, plan.Task.Id);
-            return new Outcome(plan.SessionId);
+            Directory.CreateDirectory(Path.GetDirectoryName(plan.BriefPath)!);
+            File.WriteAllText(plan.BriefPath, plan.Brief, PmJson.Utf8NoBom);
         }
 
-        var before = provider.ListSessionsSince(DateTime.MinValue);
-        var known = new HashSet<string>((before.Value ?? []).Select(s => s.SessionId), StringComparer.OrdinalIgnoreCase);
+        bool Preset(StartPlan p) => providers.Get(p.Tool)!.Capabilities.PresetSessionId;
+        var sessions = plans.Select(p => Preset(p) ? p.SessionId : null).ToArray();
+        var polled = Enumerable.Range(0, plans.Count).Where(i => !Preset(plans[i]) && plans.Count(o => !Preset(o)
+            && string.Equals(o.Tool, plans[i].Tool, StringComparison.OrdinalIgnoreCase) && BoardRules.SameFolder(o.Cwd, plans[i].Cwd)) == 1).ToList();
+        var tools = polled.Select(i => plans[i].Tool).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        var known = tools.ToDictionary(t => t, t => new HashSet<string>((providers.Get(t)!.ListSessionsSince(DateTime.MinValue).Value ?? []).Select(s => s.SessionId),
+            StringComparer.OrdinalIgnoreCase), StringComparer.OrdinalIgnoreCase);
+
         var launchedAt = DateTime.Now;
-        terminal.Launch([plan.Pane], PaneLayout.Tabs);
+        terminal.Launch([.. resumed, .. plans.Select(p => p.Pane!)], layout, target);
+        for (var i = 0; i < plans.Count; i++) Activate(plans[i], store, sessions[i], plans[i].Task!.Id);
+
         var deadline = launchedAt + findFor;
         var launchedMs = new DateTimeOffset(launchedAt.AddSeconds(-5)).ToUnixTimeMilliseconds();
-        while (DateTime.Now < deadline)
+        while (polled.Count > 0 && DateTime.Now < deadline)
         {
             await Task.Delay(pollEvery, cancellationToken).ConfigureAwait(false);
-            var listed = provider.ListSessionsSince(launchedAt.AddSeconds(-5));
-            var found = (listed.Value ?? []).FirstOrDefault(s => !known.Contains(s.SessionId) && provider.IsValidSessionId(s.SessionId)
-                && BoardRules.SameFolder(s.Cwd, plan.Cwd) && (s.StartedAtMs is null || s.StartedAtMs >= launchedMs));
-            if (found is not null)
+            foreach (var tool in tools)
             {
-                Activate(plan, store, found.SessionId, found.Name);
-                return new Outcome(found.SessionId);
+                var provider = providers.Get(tool)!;
+                var listed = (provider.ListSessionsSince(launchedAt.AddSeconds(-5)).Value ?? []).Where(s => !known[tool].Contains(s.SessionId)
+                    && provider.IsValidSessionId(s.SessionId) && (s.StartedAtMs is null || s.StartedAtMs >= launchedMs)).ToList();
+                foreach (var i in polled.Where(i => string.Equals(plans[i].Tool, tool, StringComparison.OrdinalIgnoreCase)).ToList())
+                {
+                    if (listed.FirstOrDefault(s => BoardRules.SameFolder(s.Cwd, plans[i].Cwd)) is not { } found) continue;
+                    sessions[i] = found.SessionId;
+                    Activate(plans[i], store, found.SessionId, found.Name);
+                    polled.Remove(i);
+                }
             }
         }
-        return new Outcome(null);
+        return sessions.Select(s => new Outcome(s)).ToList();
     }
 
-    static void Activate(StartPlan plan, TaskStore store, string sessionId, string name)
+    /// <summary>The task becomes active in the plan's folder, with that session (none: null).</summary>
+    static void Activate(StartPlan plan, TaskStore store, string? sessionId, string name)
     {
         var task = plan.Task!;
         task.Status = PmStatus.Active;
         task.Cwd = plan.Cwd;
-        task.Session = TaskSession.Create(sessionId, name, "", "", "", plan.Tool);
+        task.Session = sessionId is null ? null : TaskSession.Create(sessionId, name, "", "", "", plan.Tool);
         store.Save(task);
     }
 }
@@ -291,8 +309,11 @@ public static class BriefTemplate
     }
 }
 
-/// <summary>The state shown for an active task: open now, closed, or unknown (its tool cannot detect running sessions).</summary>
-public enum RunState { Closed, Running, Unknown }
+/// <summary>
+/// The state shown for an active task: open now, closed, unknown (its tool cannot detect running sessions), or not opened
+/// yet (it has no session: started without one, or its new session was not found).
+/// </summary>
+public enum RunState { Closed, Running, Unknown, NotOpened }
 
 /// <summary>The list rules of the task board (no UI): titles, short folders, sort orders, folder choices, run state.</summary>
 public static class BoardRules
@@ -301,17 +322,17 @@ public static class BoardRules
 
     /// <summary>
     /// Running / Closed from the running set; Unknown for a session whose tool cannot detect running sessions (or is
-    /// not registered). A task without a session id is Closed.
+    /// not registered). A task without a session id is NotOpened.
     /// </summary>
     public static RunState StateOf(PmTask task, RunningSessions running, ProviderRegistry providers)
     {
-        if (task.Session is not { SessionId.Length: > 0 } s) return RunState.Closed;
+        if (task.Session is not { SessionId.Length: > 0 } s) return RunState.NotOpened;
         if (providers.Get(s.Tool) is not { Capabilities.DetectRunning: true }) return RunState.Unknown;
         return running.Contains(s.Tool, s.SessionId) ? RunState.Running : RunState.Closed;
     }
 
-    /// <summary>A row can be ticked for opening when it has a session and is not known to be open.</summary>
-    public static bool CanTick(PmTask task, RunState state) => state != RunState.Running && task.Session is { SessionId.Length: > 0 };
+    /// <summary>A row can be ticked for opening unless its session is known to be open (one without a session gets a new one).</summary>
+    public static bool CanTick(RunState state) => state != RunState.Running;
 
     /// <summary>Same folder, ignoring case and a trailing separator.</summary>
     public static bool SameFolder(string? a, string? b)
@@ -360,7 +381,7 @@ public static class BoardRules
     public static List<PmTask> Done(IEnumerable<PmTask> tasks) => tasks.Where(t => PmStatus.Is(t, PmStatus.Done))
         .OrderByDescending(t => t.UpdatedAt, Text).ToList();
 
-    /// <summary>The folder choices of a pending task: its cwd, then its candidates, without blanks or repeats.</summary>
+    /// <summary>The folder choices of a task to open a new session for: its cwd, then its candidates, without blanks or repeats.</summary>
     public static List<string> FolderChoices(PmTask task) =>
         new[] { task.Cwd }.Concat(task.CwdCandidates).Where(f => f.Length > 0).Distinct(StringComparer.Ordinal).ToList();
 }

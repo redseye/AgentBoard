@@ -173,10 +173,20 @@
               <Button Classes="ghost" Content="{l:Tr ui.active.selectAllClosed}" Command="{Binding SelectAllClosedCommand}" IsEnabled="{Binding CanSelectAll}" Margin="-8,0,8,0"/>
               <TextBlock Classes="caption" Text="{l:Tr ui.active.layout}" VerticalAlignment="Center" Margin="4,0,8,0"/>
               <Border Background="{DynamicResource SurfaceSunkenBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
-                      CornerRadius="{DynamicResource RadiusMedium}" Padding="2">
+                      CornerRadius="{DynamicResource RadiusMedium}" Padding="2" IsEnabled="{Binding CanChooseLayout}">
                 <StackPanel Orientation="Horizontal" Spacing="2">
                   <RadioButton Classes="segment" GroupName="Layout" Content="{l:Tr ui.active.layoutGrid}" IsChecked="{Binding LayoutGrid}"/>
                   <RadioButton Classes="segment" GroupName="Layout" Content="{l:Tr ui.active.layoutTabs}" IsChecked="{Binding LayoutTabs}"/>
+                </StackPanel>
+              </Border>
+              <!-- Where the panes open (the "openIn" setting; the same on To start) -->
+              <TextBlock Classes="caption" Text="{l:Tr ui.active.openIn}" VerticalAlignment="Center" Margin="16,0,8,0"/>
+              <Border Background="{DynamicResource SurfaceSunkenBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                      CornerRadius="{DynamicResource RadiusMedium}" Padding="2">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                  <RadioButton Classes="segment" GroupName="OpenIn" Content="{l:Tr ui.active.openInNew}" IsChecked="{Binding OpenInNew}" ToolTip.Tip="{l:Tr ui.active.openInNewTip}"/>
+                  <RadioButton Classes="segment" GroupName="OpenIn" Content="{l:Tr ui.active.openInWindow}" IsChecked="{Binding OpenInWindow}" ToolTip.Tip="{l:Tr ui.active.openInWindowTip}"/>
+                  <RadioButton Classes="segment" GroupName="OpenIn" Content="{l:Tr ui.active.openInPane}" IsChecked="{Binding OpenInPane}" ToolTip.Tip="{l:Tr ui.active.openInPaneTip}"/>
                 </StackPanel>
               </Border>
               <TextBlock DockPanel.Dock="Right" Classes="error" Text="{Binding ShellMissingText}" IsVisible="{Binding ShellMissing}"
@@ -188,7 +198,7 @@
                 <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasActive}">
                   <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
                     <Grid ColumnDefinitions="32,Auto,3*,4*,Auto,Auto">
-                      <TextBlock Grid.Column="1" Classes="head" Width="92" Text="{l:Tr ui.active.colState}"/>
+                      <TextBlock Grid.Column="1" Classes="head" Width="120" Text="{l:Tr ui.active.colState}"/>
                       <TextBlock Grid.Column="2" Classes="head" Margin="0,0,16,0" Text="{l:Tr ui.common.colTask}"/>
                       <TextBlock Grid.Column="3" Classes="head" Margin="0,0,16,0" Text="{l:Tr ui.common.next}"/>
                       <TextBlock Grid.Column="4" Classes="head" Width="124" Text="{l:Tr ui.active.colTool}"/>
@@ -201,7 +211,8 @@
                       <DataTemplate x:DataType="vm:ActiveRow">
                         <Grid ColumnDefinitions="32,Auto,3*,4*,Auto,Auto" Background="Transparent" MinHeight="54">
                           <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanTick}" VerticalAlignment="Center" MinWidth="0" Padding="0"/>
-                          <Panel Grid.Column="1" Width="92" Margin="0,0,12,0" HorizontalAlignment="Left">
+                          <!-- Wide enough for the longest state word. -->
+                          <Panel Grid.Column="1" Width="120" Margin="0,0,12,0" HorizontalAlignment="Left">
                             <Border Classes="pill" Classes.running="{Binding IsRunningState}" Classes.warn="{Binding IsUnknownState}">
                               <StackPanel Orientation="Horizontal" Spacing="6">
                                 <Ellipse/>
@@ -294,6 +305,11 @@
                         </TextBlock>
                       </WrapPanel>
                     </StackPanel>
+                    <!-- No session yet: the folder and tool its new session starts with (the same control as on To start) -->
+                    <StackPanel Spacing="8" IsVisible="{Binding SelectedActive.IsNotOpenedState, FallbackValue=False}">
+                      <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr ui.active.notOpenedHint}"/>
+                      <views:StartChoicesView/>
+                    </StackPanel>
                     <views:MissionBoxView DataContext="{Binding SelectedActive.Mission}"/>
                     <!-- Progress and next step: written by the day-end summary, or by hand (the pencil; see NoteFieldView) -->
                     <Grid ColumnDefinitions="*,24,*">
@@ -315,53 +331,90 @@
           <Grid IsVisible="{Binding IsPendingPage}" Margin="{DynamicResource PagePadding}">
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
               <RowDefinition Height="*" MinHeight="150"/>
               <RowDefinition Height="10"/>
               <RowDefinition Height="0.9*" MinHeight="200"/>
             </Grid.RowDefinitions>
+            <!-- The buttons act on the ticked tasks (none ticked: the selected one). "Start" only marks them active; "Start and
+                 open" also opens a new session for each, all in one terminal launch in the layout below. -->
             <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
               <StackPanel VerticalAlignment="Center">
                 <TextBlock Classes="pageTitle" Text="{l:Tr ui.pending.title}"/>
                 <TextBlock Classes="subtitle" Text="{Binding PendingSubtitle}"/>
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                <TextBlock Classes="error" Text="{Binding ShellMissingText}" IsVisible="{Binding ShellMissing}" VerticalAlignment="Center"
-                           MaxWidth="360" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip.Tip="{Binding ShellMissingText}"/>
                 <TextBlock Classes="error" Text="{Binding ClaudeMissingText}" IsVisible="{Binding ClaudeMissing}" VerticalAlignment="Center"
                            MaxWidth="360" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip.Tip="{Binding ClaudeMissingText}"/>
                 <Button Content="{l:Tr ui.common.markDone}" Command="{Binding MarkDonePendingCommand}" IsEnabled="{Binding CanDonePending}"/>
+                <Button Command="{Binding StartAndOpenCommand}" IsEnabled="{Binding CanStartOpen}" ToolTip.Tip="{l:Tr ui.pending.startOpenTip}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ctl:Icon Data="{DynamicResource Icon.Open}" Width="16" Height="16"/>
+                    <TextBlock Text="{l:Tr ui.pending.startOpen}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+                <Button Classes="primary" Command="{Binding StartCommand}" IsEnabled="{Binding CanStart}" ToolTip.Tip="{l:Tr ui.pending.startTip}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ctl:Icon Data="{DynamicResource Icon.Play}" Width="16" Height="16"/>
+                    <TextBlock Text="{l:Tr ui.pending.start}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
               </StackPanel>
             </Grid>
 
-            <Border Grid.Row="1" Classes="card" MinHeight="120" ClipToBounds="True">
+            <!-- The layout of "Start and open": the same setting as on Active. -->
+            <DockPanel Grid.Row="1" Margin="0,0,0,10" LastChildFill="False">
+              <TextBlock Classes="caption" Text="{l:Tr ui.active.layout}" VerticalAlignment="Center" Margin="0,0,8,0"/>
+              <Border Background="{DynamicResource SurfaceSunkenBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                      CornerRadius="{DynamicResource RadiusMedium}" Padding="2" IsEnabled="{Binding CanChooseLayout}">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                  <RadioButton Classes="segment" GroupName="PendingLayout" Content="{l:Tr ui.active.layoutGrid}" IsChecked="{Binding LayoutGrid}"/>
+                  <RadioButton Classes="segment" GroupName="PendingLayout" Content="{l:Tr ui.active.layoutTabs}" IsChecked="{Binding LayoutTabs}"/>
+                </StackPanel>
+              </Border>
+              <TextBlock Classes="caption" Text="{l:Tr ui.active.openIn}" VerticalAlignment="Center" Margin="16,0,8,0"/>
+              <Border Background="{DynamicResource SurfaceSunkenBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                      CornerRadius="{DynamicResource RadiusMedium}" Padding="2">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                  <RadioButton Classes="segment" GroupName="PendingOpenIn" Content="{l:Tr ui.active.openInNew}" IsChecked="{Binding OpenInNew}" ToolTip.Tip="{l:Tr ui.active.openInNewTip}"/>
+                  <RadioButton Classes="segment" GroupName="PendingOpenIn" Content="{l:Tr ui.active.openInWindow}" IsChecked="{Binding OpenInWindow}" ToolTip.Tip="{l:Tr ui.active.openInWindowTip}"/>
+                  <RadioButton Classes="segment" GroupName="PendingOpenIn" Content="{l:Tr ui.active.openInPane}" IsChecked="{Binding OpenInPane}" ToolTip.Tip="{l:Tr ui.active.openInPaneTip}"/>
+                </StackPanel>
+              </Border>
+              <TextBlock DockPanel.Dock="Right" Classes="error" Text="{Binding ShellMissingText}" IsVisible="{Binding ShellMissing}"
+                         VerticalAlignment="Center" MaxWidth="420" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip.Tip="{Binding ShellMissingText}"/>
+            </DockPanel>
+
+            <Border Grid.Row="2" Classes="card" MinHeight="120" ClipToBounds="True">
               <Panel>
                 <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasPending}">
                   <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
-                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
-                      <TextBlock Grid.Column="0" Classes="head" Width="104" Text="{l:Tr ui.common.colTicket}"/>
-                      <TextBlock Grid.Column="1" Classes="head" Margin="0,0,16,0" Text="{l:Tr ui.common.colTask}"/>
-                      <TextBlock Grid.Column="2" Classes="head" Width="92" Text="{l:Tr ui.pending.colCategory}"/>
-                      <TextBlock Grid.Column="3" Classes="head wide" Width="60" Text="{l:Tr ui.pending.colBrand}"/>
-                      <TextBlock Grid.Column="4" Classes="head" Width="88" Margin="0" Text="{l:Tr ui.pending.colDate}" ToolTip.Tip="{l:Tr ui.pending.colDateTip}"/>
+                    <Grid ColumnDefinitions="32,Auto,*,Auto,Auto,Auto">
+                      <TextBlock Grid.Column="1" Classes="head" Width="104" Text="{l:Tr ui.common.colTicket}"/>
+                      <TextBlock Grid.Column="2" Classes="head" Margin="0,0,16,0" Text="{l:Tr ui.common.colTask}"/>
+                      <TextBlock Grid.Column="3" Classes="head" Width="92" Text="{l:Tr ui.pending.colCategory}"/>
+                      <TextBlock Grid.Column="4" Classes="head wide" Width="60" Text="{l:Tr ui.pending.colBrand}"/>
+                      <TextBlock Grid.Column="5" Classes="head" Width="88" Margin="0" Text="{l:Tr ui.pending.colDate}" ToolTip.Tip="{l:Tr ui.pending.colDateTip}"/>
                     </Grid>
                   </Border>
                   <ListBox Grid.Row="1" Classes="board" ItemsSource="{Binding PendingRows}" SelectedItem="{Binding SelectedPending}" SelectionMode="Single"
                            ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
                       <DataTemplate x:DataType="vm:PendingRow">
-                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" Background="Transparent" MinHeight="54">
-                          <Panel Grid.Column="0" Width="104" Margin="0,0,12,0">
+                        <Grid ColumnDefinitions="32,Auto,*,Auto,Auto,Auto" Background="Transparent" MinHeight="54">
+                          <CheckBox IsChecked="{Binding IsChecked}" VerticalAlignment="Center" MinWidth="0" Padding="0"/>
+                          <Panel Grid.Column="1" Width="104" Margin="0,0,12,0">
                             <Border Classes="chip" IsVisible="{Binding HasTicket}"><TextBlock Text="{Binding Ticket}"/></Border>
                           </Panel>
-                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                          <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
                             <TextBlock Classes="cell" Margin="0" FontWeight="SemiBold" Text="{Binding Title}" ToolTip.Tip="{Binding Subject}"/>
                             <TextBlock Classes="caption" Text="{Binding From}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FromFull}"/>
                           </StackPanel>
-                          <Panel Grid.Column="2" Width="92" Margin="0,0,12,0">
+                          <Panel Grid.Column="3" Width="92" Margin="0,0,12,0">
                             <Border Classes="tag" IsVisible="{Binding HasCategory}"><TextBlock Text="{Binding Category}"/></Border>
                           </Panel>
-                          <TextBlock Grid.Column="3" Classes="cell muted wide" Width="60" Text="{Binding Brand}"/>
-                          <TextBlock Grid.Column="4" Classes="caption" Width="88" Text="{Binding Date}" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="4" Classes="cell muted wide" Width="60" Text="{Binding Brand}"/>
+                          <TextBlock Grid.Column="5" Classes="caption" Width="88" Text="{Binding Date}" VerticalAlignment="Center"/>
                         </Grid>
                       </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -376,37 +429,13 @@
               </Panel>
             </Border>
 
-            <GridSplitter Grid.Row="2" Classes="rows" ResizeDirection="Rows" HorizontalAlignment="Stretch"/>
+            <GridSplitter Grid.Row="3" Classes="rows" ResizeDirection="Rows" HorizontalAlignment="Stretch"/>
 
-            <Border Grid.Row="3" Classes="card">
+            <Border Grid.Row="4" Classes="card">
               <DockPanel>
-                <!-- Start bar: the page's primary action -->
+                <!-- The selected task's folder and tool, saved to it (the same control as on Active) -->
                 <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,10">
-                  <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
-                    <TextBlock Grid.Column="0" Classes="caption" Text="{l:Tr ui.pending.folder}" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                    <ComboBox Grid.Column="1" IsEditable="True" HorizontalAlignment="Stretch" ItemsSource="{Binding FolderChoices}"
-                              Text="{Binding FolderText}" IsEnabled="{Binding CanPickFolder}"/>
-                    <Button Grid.Column="2" Margin="8,0,0,0" Command="{Binding BrowseCommand}" IsEnabled="{Binding CanPickFolder}" ToolTip.Tip="{l:Tr ui.common.browseTip}">
-                      <StackPanel Orientation="Horizontal" Spacing="6">
-                        <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="16" Height="16"/>
-                        <TextBlock Text="{l:Tr ui.common.browse}" VerticalAlignment="Center"/>
-                      </StackPanel>
-                    </Button>
-                    <TextBlock Grid.Column="3" Classes="caption" Text="{l:Tr ui.pending.tool}" VerticalAlignment="Center" Margin="16,0,8,0"/>
-                    <ComboBox Grid.Column="4" MinWidth="150" ItemsSource="{Binding StartTools}" SelectedItem="{Binding StartTool}" IsEnabled="{Binding CanPickFolder}">
-                      <ComboBox.ItemTemplate>
-                        <DataTemplate x:DataType="vm:ToolChoice">
-                          <TextBlock Text="{Binding Name}"/>
-                        </DataTemplate>
-                      </ComboBox.ItemTemplate>
-                    </ComboBox>
-                    <Button Grid.Column="5" Classes="primary" Margin="10,0,0,0" Command="{Binding StartCommand}" IsEnabled="{Binding CanStart}">
-                      <StackPanel Orientation="Horizontal" Spacing="8">
-                        <ctl:Icon Data="{DynamicResource Icon.Play}" Width="16" Height="16"/>
-                        <TextBlock Text="{l:Tr ui.pending.start}" VerticalAlignment="Center"/>
-                      </StackPanel>
-                    </Button>
-                  </Grid>
+                  <views:StartChoicesView/>
                 </Border>
                 <StackPanel DockPanel.Dock="Top" IsVisible="{Binding ShowPendingCommand}" Margin="16,12,16,0">
                   <TextBlock Classes="section" Text="{l:Tr ui.common.dryRunCommand}"/>

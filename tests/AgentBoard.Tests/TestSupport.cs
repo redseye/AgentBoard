@@ -195,12 +195,21 @@ public sealed class RecordingOpener(bool supported = true, Exception? fail = nul
     }
 }
 
-/// <summary>A launcher that starts nothing and runs a callback instead (to simulate the tool creating its session).</summary>
+/// <summary>A launcher that starts nothing: it records the panes and target of each launch and runs a callback (to simulate the tool creating its session).</summary>
 public sealed class CallbackLauncher(Action onLaunch) : ITerminalLauncher
 {
+    public List<IReadOnlyList<PaneSpec>> Launched { get; } = [];
+    public List<PaneTarget> Targets { get; } = [];
     public bool IsSupported => true;
-    public string Describe(IReadOnlyList<PaneSpec> panes, PaneLayout layout) => "wt " + WindowsTerminalCommand.Arguments(panes, layout);
-    public void Launch(IReadOnlyList<PaneSpec> panes, PaneLayout layout) => onLaunch();
+    public string Describe(IReadOnlyList<PaneSpec> panes, PaneLayout layout, PaneTarget target = PaneTarget.NewWindow) =>
+        "wt " + WindowsTerminalCommand.Arguments(panes, layout, target);
+
+    public void Launch(IReadOnlyList<PaneSpec> panes, PaneLayout layout, PaneTarget target = PaneTarget.NewWindow)
+    {
+        Launched.Add(panes);
+        Targets.Add(target);
+        onLaunch();
+    }
 }
 public static class Json
 {

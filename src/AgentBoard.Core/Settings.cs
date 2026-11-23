@@ -46,7 +46,7 @@ public sealed class AppSettings
     public string DefaultTool { get; set; } = ToolIds.Claude;
 
     /// <summary>
-    /// "autoStartBrief": true hands a session started for a pending task the brief as its first prompt, so it starts
+    /// "autoStartBrief": true hands every new session opened for a task the brief as its first prompt, so it starts
     /// working at once. Missing or false (the default): the session only opens and waits for the user; the brief file
     /// is written either way.
     /// </summary>
@@ -66,11 +66,15 @@ public sealed class AppSettings
     /// <summary>"shell": auto, pwsh or powershell, the PowerShell that runs the terminal panes (<see cref="Platform.TerminalShell"/>).</summary>
     public string Shell { get; set; } = Platform.TerminalShell.Auto;
 
+    /// <summary>"openIn": new, window or pane, where launches open (<see cref="Platform.TerminalOpenIn"/>); chosen next to the layout on the board.</summary>
+    public string OpenIn { get; set; } = Platform.TerminalOpenIn.New;
+
     // The values as read: a save writes only what changed since, so fields the user never touched keep their spelling.
     MailSettings _loadedMail = new();
     string _loadedTicketPattern = "";
     string _loadedTicketExample = "";
     string _loadedShell = Platform.TerminalShell.Auto;
+    string _loadedOpenIn = Platform.TerminalOpenIn.New;
 
     public static AppSettings CreateDefault() => new();
 
@@ -110,6 +114,7 @@ public sealed class AppSettings
             settings.TicketPattern = PmJson.Str(json["ticketPattern"]);
             settings.TicketExample = PmJson.OneLine(PmJson.Str(json["ticketExample"])).Trim();
             settings.Shell = Platform.TerminalShell.Normalize(PmJson.Str(json["shell"]));
+            settings.OpenIn = Platform.TerminalOpenIn.Normalize(PmJson.Str(json["openIn"]));
             settings.KeepLoaded();
             if (json["tools"] is JsonObject tools)
             {
@@ -158,7 +163,7 @@ public sealed class AppSettings
             t["executable"] = ts.Executable.Trim();
             t["extraArgs"] = ts.ExtraArguments.Trim();
         }
-        // Mail, ticket and shell fields: only those that changed since the file was read.
+        // Mail, ticket, shell and openIn fields: only those that changed since the file was read.
         var mail = json["mail"] as JsonObject;
         void SetMail(string key, JsonNode? value)
         {
@@ -173,6 +178,7 @@ public sealed class AppSettings
         if (TicketPattern != _loadedTicketPattern) json["ticketPattern"] = TicketPattern;
         if (TicketExample != _loadedTicketExample) json["ticketExample"] = TicketExample;
         if (Shell != _loadedShell) json["shell"] = Shell;
+        if (OpenIn != _loadedOpenIn) json["openIn"] = OpenIn;
         Directory.CreateDirectory(root);
         PmJson.WriteFileAtomic(path, json);
         _file = json;
@@ -186,5 +192,6 @@ public sealed class AppSettings
         _loadedTicketPattern = TicketPattern;
         _loadedTicketExample = TicketExample;
         _loadedShell = Shell;
+        _loadedOpenIn = OpenIn;
     }
 }

@@ -331,12 +331,13 @@ public class ShellSettingTests
         Assert.True(vm.ShellMissing);
         vm.SelectedPending = vm.PendingRows.First();
         vm.FolderText = work;
-        Assert.False(vm.CanStart);
+        Assert.False(vm.CanStartOpen);
+        Assert.True(vm.CanStart);                       // "Start" only changes the status: it needs no shell
         var withPwsh = SettingsVm.Create(root, shell: n => n == "pwsh");
         Assert.False(withPwsh.ShellMissing);
         withPwsh.SelectedPending = withPwsh.PendingRows.First();
         withPwsh.FolderText = work;
-        Assert.True(withPwsh.CanStart);
+        Assert.True(withPwsh.CanStartOpen);
     }
 
     [Fact]
