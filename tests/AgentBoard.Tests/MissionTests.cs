@@ -640,3 +640,383 @@ public class MissionViewModelTests
         Assert.NotNull(AppOptions.Parse(["--self-test", "mail"]).Error);
     }
 }
+
+/// <summary>"Create Mission folder" in the detail panels: who gets it, the mail gate, the job, and what it may change (fakes only).</summary>
+public class MissionCreateTests
+{
+    static readonly Strings S = Strings.Load();
+
+    static string Block(string code, string server = "claude.ai Gmail") => S.Format("ui.mailBlock." + code, server);
+
+    /// <summary>A scratch root with the test rules and mail settings (mail on, a query, the default connector).</summary>
+    static TempRoot Root()
+    {
+        var root = new TempRoot();
+        root.File(RepoConfig.FileName, TestRules.RulesFile);
+        TestRules.Write(root);
+        return root;
+    }
+
+    static PmTask MailTask(TaskStore store, string id, string status, string? session = null, string mission = "")
+    {
+        var t = PmTask.Create(id, "mail", status);
+        t.Ticket = id;
+        t.Title = "任務 " + id;
+        t.Category = "WEB";
+        t.Brand = "ACM";
+        t.Cwd = @"C:\work\web";
+        t.Mail = MailInfo.Create("th-" + id, "主旨", "a@example.com", "2026-11-20", "摘要");
+        if (session is not null) t.Session = TaskSession.Create(session, "n", "2026-11-20 10:00", "idle", "", ToolIds.Claude);
+        if (mission.Length > 0) t.Mission = mission;
+        store.Save(t);
+        return t;
+    }
+
+    static void ManualTask(TaskStore store, string id, string status)
+    {
+        var t = PmTask.Create(id, ManualTasks.Source, status);
+        t.Title = "手動 " + id;
+        store.Save(t);
+    }
+
+    static MainViewModel Vm(TempRoot root, IHeadlessTranscriptRunner? missions, Func<string, string, CancellationToken, Task<ConnectorStatus>>? check = null,
+        List<AgentSession>? running = null, IHeadlessRunner? mail = null, IFolderOpener? opener = null) =>
+        new(new MainViewModel.Services(root.Path, true, new TaskStore(root.Path), new ProviderRegistry([new FakeProvider(ToolIds.Claude, running ?? [])]),
+            new DryRunTerminalLauncher(new WindowsTerminalDescriber()), mail ?? new FakeRunner(), new PromptFiles(TestPrompts.Dir()), missions,
+            opener ?? new RecordingOpener(), MailCheck: check), S);
+
+    // The fake Mission call answers for the thread it was asked about, with the RAW messages (4 distinct attachments).
+    static string ThreadOf(HeadlessRequest r) => Regex.Match(r.Stdin, "\"threadId\": \"([^\"]+)\"").Groups[1].Value;
+
+    static HeadlessTranscript Answer(HeadlessRequest r) => MissionBuilderTests.Run(ThreadOf(r), "WEB_ACM", "# 任務規格說明書：X",
+        MissionBuilderTests.RawCall("m1", MimeTests.Message()), MissionBuilderTests.RawCall("m2", MissionBuilderTests.SignatureOnly()));
+
+    static FakeTranscriptRunner Answering() => new(Answer);
+
+    static string Session(string fileText)
+    {
+        var m = Regex.Match(fileText, "\"session\": \\{[^}]*\\}");
+        Assert.True(m.Success);
+        return m.Value;
+    }
+
+    static string Without(string fileText, params string[] keys)
+    {
+        var o = Json.Obj(fileText);
+        foreach (var k in keys) o.Remove(k);
+        return o.ToJsonString();
+    }
+
+    [Fact]
+    public void Only_mail_tasks_without_a_folder_get_the_button_in_every_state()
+    {
+        using var root = Root();
+        var store = new TaskStore(root.Path);
+        MailTask(store, "QA00000701", "pending");
+        MailTask(store, "QA00000702", "active", session: "s-702");
+        MailTask(store, "QA00000703", "done", session: "s-703");
+        root.File(@"Mission\WEB_ACM\PRO1\INFO.TXT", "info");
+        MailTask(store, "QA00000704", "pending", mission: @"Mission\WEB_ACM\PRO1");
+        ManualTask(store, "T-20261120090001", "pending");
+        ManualTask(store, "T-20261120090002", "active");
+        ManualTask(store, "T-20261120090003", "done");
+        var vm = Vm(root, new FakeTranscriptRunner(_ => throw new InvalidOperationException("not called")));
+
+        MissionView Box(string tab, string id) => tab switch
+        {
+            "active" => vm.ActiveRows.Single(r => r.Id == id).Mission,
+            "done" => vm.DoneRows.Single(r => r.Id == id).Mission,
+            _ => vm.PendingRows.Single(r => r.Id == id).Mission,
+        };
+        foreach (var (tab, id) in new[] { ("pending", "QA00000701"), ("active", "QA00000702"), ("done", "QA00000703") })
+        {
+            var box = Box(tab, id);
+            Assert.Equal((true, true, false, "尚未建立", id), (box.ShowBox, box.CanCreate, box.HasMission, box.NoneText, box.TaskId));
+        }
+        var has = Box("pending", "QA00000704");
+        Assert.Equal((true, false, true), (has.ShowBox, has.CanCreate, has.HasMission));
+        foreach (var (tab, id) in new[] { ("pending", "T-20261120090001"), ("active", "T-20261120090002"), ("done", "T-20261120090003") })
+            Assert.Equal((false, false, false), (Box(tab, id).ShowBox, Box(tab, id).CanCreate, Box(tab, id).HasMission));   // as before: no box
+
+        // The enabled button says what it costs.
+        Assert.Equal((true, "從這封信建立 Mission 資料夾（INFO.TXT 和附件）：會呼叫一次 Claude，約需半分鐘到一分鐘"), (vm.CanCreateMission, vm.CreateMissionTip));
+        Assert.Contains("one Claude call, about half a minute to a minute", Strings.Load(UiLanguage.English).Get("ui.mission.createTip"));
+    }
+
+    [Fact]
+    public async Task Each_unmet_mail_condition_disables_it_names_itself_and_stops_the_command()
+    {
+        using var root = Root();
+        MailTask(new TaskStore(root.Path), "QA00000711", "active", session: "s-711");
+        var missions = new FakeTranscriptRunner(_ => throw new InvalidOperationException("never called"));
+        foreach (var (settings, code, server) in new[]
+        {
+            ("""{ "mail": { "query": "from:example.com", "enabled": false } }""", MailReadiness.Off, "claude.ai Gmail"),
+            ("""{ "mail": { "enabled": true } }""", MailReadiness.NoQuery, "claude.ai Gmail"),
+            ("""{ "mail": { "query": "from:example.com", "server": "a__b" } }""", MailReadiness.BadServer, "a__b"),
+        })
+        {
+            root.File(AppSettings.FileName, settings);
+            var closed = Vm(root, missions);
+            Assert.Equal((false, Block(code, server)), (closed.CanCreateMission, closed.CreateMissionTip));
+            await closed.CreateMissionCommand.ExecuteAsync(closed.ActiveRows.Single().Mission);
+            Assert.Equal((Block(code, server), true), (closed.StatusText, closed.StatusIsError));
+        }
+
+        TestRules.Write(root);
+        var vm = Vm(root, missions);
+        var box = vm.ActiveRows.Single().Mission;
+        foreach (var (state, code) in new[]
+        {
+            (ConnectorState.NeedsAuthorization, MailReadiness.NeedsAuthorization), (ConnectorState.ServerNotFound, MailReadiness.NoServer),
+            (ConnectorState.NotSignedIn, MailReadiness.SignedOut), (ConnectorState.ClaudeNotFound, MailReadiness.ClaudeMissing),
+        })
+        {
+            vm.Mail.Status = SettingsVm.Status(state);
+            Assert.Equal((false, Block(code)), (vm.CanCreateMission, vm.CreateMissionTip));
+            await vm.CreateMissionCommand.ExecuteAsync(box);
+            Assert.Equal((Block(code), true), (vm.StatusText, vm.StatusIsError));
+        }
+        vm.Mail.Status = SettingsVm.Status(ConnectorState.Unknown);                // "could not check" never blocks
+        Assert.True(vm.CanCreateMission);
+        Assert.Empty(missions.Requests);
+        Assert.False(Vm(root, null).CanCreateMission);                             // no Mission runner (never so in the app)
+    }
+
+    [Fact]
+    public async Task A_stale_check_runs_before_the_build_and_a_bad_answer_stops_it()
+    {
+        using var root = Root();
+        MailTask(new TaskStore(root.Path), "QA00000721", "pending");
+        var checks = 0;
+        var checksAtBuild = -1;
+        var state = ConnectorState.NeedsAuthorization;
+        var missions = new FakeTranscriptRunner(r => { checksAtBuild = checks; return Answer(r); });
+        var vm = Vm(root, missions, check: (_, _, _) => { checks++; return Task.FromResult(SettingsVm.Status(state)); });
+        var box = vm.PendingRows.Single().Mission;
+
+        await vm.CreateMissionCommand.ExecuteAsync(box);                           // never checked: checked first, and it says no
+        Assert.Equal(1, checks);
+        Assert.Empty(missions.Requests);
+        Assert.Equal((Block(MailReadiness.NeedsAuthorization), true, false), (vm.StatusText, vm.StatusIsError, vm.CanCreateMission));
+
+        state = ConnectorState.Connected;
+        vm.Mail.Status = SettingsVm.Status(ConnectorState.Connected, DateTime.Now - MailReadiness.Fresh - TimeSpan.FromSeconds(1));
+        await vm.CreateMissionCommand.ExecuteAsync(box);                           // stale: checked again, then built
+        Assert.Equal((2, 2), (checks, checksAtBuild));
+        Assert.Single(missions.Requests);
+        Assert.Equal(@"Mission\WEB_ACM\PRO1", new TaskStore(root.Path).Load("QA00000721")!.Mission);
+    }
+
+    [Fact]
+    public async Task Success_shows_the_folder_at_once_and_changes_only_site_mission_and_the_timestamp()
+    {
+        using var root = Root();
+        var store = new TaskStore(root.Path);
+        MailTask(store, "QA00000731", "active", session: "s-731");
+        var file = store.PathOf("QA00000731");
+        var before = File.ReadAllText(file);
+        var missions = Answering();
+        var vm = Vm(root, missions);
+        vm.SelectById("active", "QA00000731");
+        Assert.Equal(RunState.Closed, vm.SelectedActive!.State);
+
+        await vm.CreateMissionCommand.ExecuteAsync(vm.SelectedActive.Mission);
+
+        // The reloaded row is still selected and its box shows the new folder.
+        var box = vm.SelectedActive!.Mission;
+        var dir = Path.Combine(root.Path, "Mission", "WEB_ACM", "PRO1");
+        Assert.Equal((true, false, dir, @"Mission\WEB_ACM\PRO1"), (box.HasMission, box.CanCreate, box.Folder, box.Relative));
+        Assert.Equal(["INFO.TXT", "image001.png", "報告.xlsx", "規格.pdf", "說明.txt"], box.Files.Select(f => f.Name).Order(StringComparer.Ordinal).ToArray());
+        Assert.Equal((@"已建立「任務 QA00000731」的 Mission 資料夾：Mission\WEB_ACM\PRO1（附件 4 個）", false, false), (vm.StatusText, vm.StatusIsError, vm.IsBusy));
+        Assert.Single(missions.Requests);
+
+        // Only site, mission and the store's timestamp changed; the session is the same, byte for byte.
+        var after = File.ReadAllText(file);
+        Assert.Equal(Session(before), Session(after));
+        Assert.Equal(Without(before, "updatedAt"), Without(after, "updatedAt", "site", "mission"));
+        Assert.Equal(("active", "WEB_ACM", @"Mission\WEB_ACM\PRO1"), (store.Load("QA00000731")!.Status, store.Load("QA00000731")!.Site, store.Load("QA00000731")!.Mission));
+        Assert.Equal("Created the Mission folder for “x”: p (1 attachment)", Strings.Load(UiLanguage.English).Count("missionCreated", 1, "x", "p"));
+    }
+
+    [Fact]
+    public async Task A_running_session_is_told_where_the_new_folder_is()
+    {
+        using var root = Root();
+        var store = new TaskStore(root.Path);
+        MailTask(store, "QA00000741", "active", session: "s-741");
+        var before = File.ReadAllText(store.PathOf("QA00000741"));
+        var vm = Vm(root, Answering(), running: [new AgentSession(ToolIds.Claude, "s-741", @"C:\work\web", "n", "busy", 1)]);
+        vm.SelectById("active", "QA00000741");
+        Assert.Equal(RunState.Running, vm.SelectedActive!.State);
+
+        await vm.CreateMissionCommand.ExecuteAsync(vm.SelectedActive.Mission);
+
+        var dir = Path.Combine(root.Path, "Mission", "WEB_ACM", "PRO1");
+        Assert.Equal(@"已建立「任務 QA00000741」的 Mission 資料夾：Mission\WEB_ACM\PRO1（附件 4 個）"
+            + "。執行中的工作階段開啟時還沒有這個資料夾的存取權，要它讀取的話，請把路徑告訴它：" + dir, vm.StatusText);
+        Assert.Equal(Session(before), Session(File.ReadAllText(store.PathOf("QA00000741"))));
+        Assert.Equal(". The open session was started without access to this folder; if it should read it, tell it the path: " + dir,
+            Strings.Load(UiLanguage.English).Format("missionRunningSession", dir));
+    }
+
+    [Fact]
+    public async Task A_failure_says_why_and_leaves_no_folder_and_the_task_as_it_was()
+    {
+        using var root = Root();
+        var store = new TaskStore(root.Path);
+        MailTask(store, "QA00000751", "done", session: "s-751");
+        var file = store.PathOf("QA00000751");
+        var before = File.ReadAllBytes(file);
+        var vm = Vm(root, new FakeTranscriptRunner(_ => throw new HeadlessException("claude exit 1: boom")));
+        vm.SelectById("done", "QA00000751");
+
+        await vm.CreateMissionCommand.ExecuteAsync(vm.SelectedDone!.Mission);
+
+        Assert.Equal(("建立 Mission 資料夾失敗：claude exit 1: boom", true), (vm.StatusText, vm.StatusIsError));
+        Assert.False(Directory.Exists(Path.Combine(root.Path, "Mission")));
+        Assert.Equal(before, File.ReadAllBytes(file));
+        Assert.True(vm.SelectedDone!.Mission.CanCreate);                            // still offered
+
+        // A failure after the numbered folder was made (another writer gave the task a folder meanwhile): it goes again,
+        // with the site folder it made, and the task file stays as the other writer left it.
+        var other = root.Dir("Mission", "BATCH", "PRO1");
+        string? written = null;
+        var late = Vm(root, new FakeTranscriptRunner(r =>
+        {
+            var t = store.Load("QA00000751")!;
+            t.Mission = @"Mission\BATCH\PRO1";
+            store.Save(t);
+            written = File.ReadAllText(file);
+            return Answer(r);
+        }));
+        late.SelectById("done", "QA00000751");
+        await late.CreateMissionCommand.ExecuteAsync(late.SelectedDone!.Mission);
+
+        Assert.Equal(("建立 Mission 資料夾失敗：已經有 Mission 資料夾", true), (late.StatusText, late.StatusIsError));
+        Assert.Equal(["BATCH"], Directory.GetDirectories(Path.Combine(root.Path, "Mission")).Select(d => Path.GetFileName(d)!).ToArray());
+        Assert.Empty(Directory.EnumerateFileSystemEntries(other));
+        Assert.Equal(written, File.ReadAllText(file));
+    }
+
+    [Fact]
+    public async Task A_missing_folder_counts_as_none_and_the_next_free_number_is_used()
+    {
+        using var root = Root();
+        var store = new TaskStore(root.Path);
+        root.File(@"Mission\WEB_ACM\PRO1\keep.txt", "one");
+        root.File(@"Mission\WEB_ACM\PRO4\keep.txt", "four");
+        MailTask(store, "QA00000761", "pending", mission: @"Mission\WEB_ACM\PRO2");     // recorded, but gone
+        var vm = Vm(root, Answering());
+        var box = vm.PendingRows.Single().Mission;
+        Assert.Equal((true, true, false, @"記錄的資料夾已不存在：Mission\WEB_ACM\PRO2"), (box.ShowBox, box.CanCreate, box.HasMission, box.NoneText));
+
+        await vm.CreateMissionCommand.ExecuteAsync(box);
+
+        // The next number after the highest; nothing reused, nothing written into the other folders.
+        Assert.Equal(@"Mission\WEB_ACM\PRO5", store.Load("QA00000761")!.Mission);
+        Assert.Equal(["PRO1", "PRO4", "PRO5"], Directory.GetDirectories(Path.Combine(root.Path, "Mission", "WEB_ACM")).Select(d => Path.GetFileName(d)!).Order().ToArray());
+        foreach (var (pro, text) in new[] { ("PRO1", "one"), ("PRO4", "four") })
+        {
+            Assert.Equal(["keep.txt"], Directory.GetFiles(Path.Combine(root.Path, "Mission", "WEB_ACM", pro)).Select(f => Path.GetFileName(f)!).ToArray());
+            Assert.Equal(text, File.ReadAllText(Path.Combine(root.Path, "Mission", "WEB_ACM", pro, "keep.txt")));
+        }
+        Assert.Contains(@"Mission\WEB_ACM\PRO5", vm.StatusText);
+        Assert.True(vm.PendingRows.Single().Mission.HasMission);
+    }
+
+    /// <summary>A mail search that waits for the test before it answers "no threads".</summary>
+    sealed class GatedRunner(ManualResetEventSlim gate) : IHeadlessRunner
+    {
+        public Task<JsonNode?> RunAsync(HeadlessRequest request, CancellationToken cancellationToken)
+        {
+            gate.Wait(TimeSpan.FromSeconds(30));
+            return Task.FromResult(PmJson.Parse("""{ "threads": [] }"""));
+        }
+    }
+
+    [Fact]
+    public async Task Only_one_job_runs_at_a_time()
+    {
+        using var root = Root();
+        var store = new TaskStore(root.Path);
+        MailTask(store, "QA00000771", "active", session: "s-771");
+        MailTask(store, "QA00000772", "done", session: "s-772");
+
+        // While a Mission folder is being made, neither another one nor mail can start.
+        using var release = new ManualResetEventSlim();
+        var missions = new FakeTranscriptRunner(r => { release.Wait(TimeSpan.FromSeconds(30)); return Answer(r); });
+        var mail = new FakeRunner();
+        var vm = Vm(root, missions, mail: mail);
+        var first = vm.CreateMissionCommand.ExecuteAsync(vm.ActiveRows.Single().Mission);
+        Assert.Equal((true, false, false), (vm.IsBusy, vm.CanCreateMission, vm.CanMail));
+        await vm.CreateMissionCommand.ExecuteAsync(vm.DoneRows.Single().Mission);
+        await vm.FetchMailCommand.ExecuteAsync(null);
+        release.Set();
+        await first;
+        Assert.Single(missions.Requests);
+        Assert.Empty(mail.Requests);
+        Assert.Equal((false, true), (vm.IsBusy, vm.CanCreateMission));
+        Assert.Equal("", store.Load("QA00000772")!.Mission);
+
+        // While another job (a mail fetch) runs, the button is off and the command does nothing.
+        using var gate = new ManualResetEventSlim();
+        var later = Answering();
+        var vm2 = Vm(root, later, mail: new GatedRunner(gate));
+        var fetch = vm2.FetchMailCommand.ExecuteAsync(null);
+        Assert.Equal((true, false), (vm2.IsBusy, vm2.CanCreateMission));
+        await vm2.CreateMissionCommand.ExecuteAsync(vm2.DoneRows.Single().Mission);
+        Assert.Empty(later.Requests);
+        gate.Set();
+        await fetch;
+        Assert.True(vm2.CanCreateMission);
+        Assert.Equal("", store.Load("QA00000772")!.Mission);
+    }
+
+    [Fact]
+    public void Active_and_done_tasks_with_a_folder_show_it_like_to_start()
+    {
+        using var root = Root();
+        var store = new TaskStore(root.Path);
+        root.File(@"Mission\BATCH\PRO2\INFO.TXT", "info");
+        root.File(@"Mission\WEB_ACM\PRO3\INFO.TXT", "spec");
+        MailTask(store, "QA00000781", "active", session: "s-781", mission: @"Mission\BATCH\PRO2");
+        MailTask(store, "QA00000782", "done", session: "s-782", mission: @"Mission\WEB_ACM\PRO3");
+        var opener = new RecordingOpener();
+        var vm = Vm(root, Answering(), opener: opener);
+
+        vm.SelectById("active", "QA00000781");
+        var active = vm.SelectedActive!.Mission;
+        Assert.Equal((true, false, @"Mission\BATCH\PRO2", Path.Combine(root.Path, "Mission", "BATCH", "PRO2")), (active.ShowBox, active.CanCreate, active.Relative, active.Folder));
+        Assert.Equal([("INFO.TXT", "4 B")], active.Files.Select(f => (f.Name, f.Size)).ToArray());
+
+        Assert.False(vm.HasDoneSelection);
+        vm.SelectById("done", "QA00000782");
+        Assert.True(vm.HasDoneSelection);
+        var done = vm.SelectedDone!.Mission;
+        Assert.Equal((true, false, @"Mission\WEB_ACM\PRO3"), (done.ShowBox, done.CanCreate, done.Relative));
+        Assert.Equal((@"C:\work\web", true, "QA00000782"), (vm.SelectedDone.Cwd, vm.SelectedDone.HasCwd, vm.SelectedDone.Ticket));
+        vm.OpenMissionFolderCommand.Execute(done.Folder);
+        Assert.Equal([Path.Combine(root.Path, "Mission", "WEB_ACM", "PRO3")], opener.Opened);
+    }
+
+    [Fact]
+    public void Every_detail_panel_uses_the_one_mission_box_and_its_button_explains_itself()
+    {
+        var main = File.ReadAllText(Path.Combine(Repo.App, "Views", "MainWindow.axaml"));
+        Assert.Equal(["SelectedActive", "SelectedPending", "SelectedDone"],
+            Regex.Matches(main, @"<views:MissionBoxView DataContext=""\{Binding (\w+)\.Mission\}""/>").Select(m => m.Groups[1].Value).ToArray());
+        Assert.DoesNotContain("Classes=\"mission\"", main);                       // no copies of the box left
+        var box = File.ReadAllText(Path.Combine(Repo.App, "Views", "MissionBoxView.axaml"));
+        Assert.Contains("IsVisible=\"{Binding ShowBox, FallbackValue=False}\"", box);
+        var create = Regex.Match(box, @"<Button\b[^>]*CreateMissionCommand[^>]*>").Value;
+        Assert.Contains("CommandParameter=\"{Binding}\"", create);
+        Assert.Contains("IsVisible=\"{Binding CanCreate}\"", create);
+        Assert.Contains("CanCreateMission}\"", create);
+        Assert.Contains("CreateMissionTip}\"", create);
+        Assert.Contains("ToolTip.ShowOnDisabled=\"True\"", create);
+        var open = Regex.Match(box, @"<Button\b[^>]*OpenMissionFolderCommand[^>]*>").Value;
+        Assert.Contains("CommandParameter=\"{Binding Folder}\"", open);
+        Assert.Contains("IsVisible=\"{Binding HasMission}\"", open);
+    }
+}

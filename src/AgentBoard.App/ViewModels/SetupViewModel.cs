@@ -671,13 +671,20 @@ public sealed partial class SetupViewModel : ObservableObject
                 if (item.Action == SetupAction.Update) return _s.Format("setup.summary.rulesAdd", c.Category!.Name);
                 if (keep) return c.Category is null ? "" : EditsExisting ? _s.Get("setup.summary.rulesUnchanged") : _s.Get("setup.summary.rulesKept");
                 var cat = c.Category!;
-                return cat.FolderPath.Length > 0 ? _s.Format("setup.summary.rules", cat.Name, cat.FolderLabel, cat.FolderPath) : _s.Format("setup.summary.rulesNoFolder", cat.Name);
+                return cat.FolderPath.Length > 0 ? _s.Format("setup.summary.rules", cat.Name, cat.FolderLabel, WrapAtSeparators(cat.FolderPath)) : _s.Format("setup.summary.rulesNoFolder", cat.Name);
             case SetupItemKind.UserConfig:
-                return keep ? _s.Get("setup.summary.userConfigKept") : _s.Format("setup.summary.userConfig", c.DataRoot, _s.Get("language." + c.Language));
+                return keep ? _s.Get("setup.summary.userConfigKept") : _s.Format("setup.summary.userConfig", WrapAtSeparators(c.DataRoot), _s.Get("language." + c.Language));
             default:
                 return "";
         }
     }
+
+    /// <summary>
+    /// A path inside a wrapping summary line: a zero-width space after each separator lets the line break there, and a word
+    /// joiner keeps the drive's colon on the path (otherwise "C:" stays behind and the rest of the path starts the next line).
+    /// </summary>
+    static string WrapAtSeparators(string path) =>
+        path.Replace(":\\", ":\u2060\\", StringComparison.Ordinal).Replace("\\", "\\\u200B", StringComparison.Ordinal);
 
     /// <summary>The changed parts of settings.json, named as the steps name them.</summary>
     string ChangesText(IReadOnlyList<string> changes) => string.Join(_s.Get("listSeparator"), changes.Select(code => _s.Get(code switch

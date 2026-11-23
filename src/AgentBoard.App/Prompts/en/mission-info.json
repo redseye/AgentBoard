@@ -1,5 +1,5 @@
 {
-  "layout": "Ticket: {{ticket}}\nSubject: {{subject}}\nSender: {{from}}\nDate: {{date}}\nGmail thread ID: {{threadId}}\nSite: {{site}}\nPrepared: {{createdAt}} (by AgentBoard while fetching mail; the task spec was written by Claude from the mail, the original mail and the attachments are kept as they were)\n\n==================== Task spec ====================\n\n{{spec}}\n\n==================== Original mail ====================\n\n{{original}}\n\n==================== Attachments and pictures ====================\n\n{{attachments}}\n",
+  "layout": "Ticket: {{ticket}}\nSubject: {{subject}}\nSender: {{from}}\nDate: {{date}}\nGmail thread ID: {{threadId}}\nSite: {{site}}\nPrepared: {{createdAt}} (prepared automatically by AgentBoard; the task spec was written by Claude from the mail, the original mail and the attachments are kept as they were)\n\n==================== Task spec ====================\n\n{{spec}}\n\n==================== Original mail ====================\n\n{{original}}\n\n==================== Attachments and pictures ====================\n\n{{attachments}}\n",
   "message": "---------- Message {{n}} ----------\nSender: {{from}}\nDate: {{date}}\nSubject: {{subject}}\n\n{{body}}\n\n",
   "quoted": "(What follows quotes earlier messages, which are above; left out here.)",
   "saved": "Saved in this folder:",

@@ -138,8 +138,8 @@ public sealed class Summarizer(IHeadlessRunner runner)
     }
 }
 
-/// <summary>One TASK line of a task sync: id, created|updated|attached, title.</summary>
-public sealed record SyncLine(string TaskId, string Action, string Title);
+/// <summary>One TASK line of a task sync: id, created|updated|attached, title; KeptManual: a hand-written field kept its text over the summary.</summary>
+public sealed record SyncLine(string TaskId, string Action, string Title, bool KeptManual = false);
 
 /// <summary>Task sync: upserts the tasks from a record, optionally with the summary notes.</summary>
 public static class TaskSync
@@ -189,11 +189,15 @@ public static class TaskSync
             task.LastPrompt = prompts.Count > 0 ? prompts[^1] : "";
             task.RecordedAt = PmJson.Str(data?["recordedAt"]);
             if (task.Ticket.Length == 0 && ticket.Length > 0) task.Ticket = ticket;
+            var kept = false;
             if (note is not null)
             {
                 task.Title = PmJson.Str(note["topic"]);
-                task.Progress = PmJson.Str(note["progress"]);
-                task.Next = PmJson.Str(note["next"]);
+                // A field the user wrote by hand keeps its text; the summary stays in the notes file (the records page shows it).
+                if (task.ProgressManual) kept = true;
+                else task.Progress = PmJson.Str(note["progress"]);
+                if (task.NextManual) kept = true;
+                else task.Next = PmJson.Str(note["next"]);
             }
             else if (task.Title.Length == 0)
             {
@@ -202,7 +206,7 @@ public static class TaskSync
                 task.Title = title.Length > 0 ? title : first.Length > 0 ? first.Substring(0, Math.Min(60, first.Length)) : PmJson.Str(s["name"]);
             }
             store.Save(task);
-            lines.Add(new SyncLine(task.Id, action, PmJson.OneLine(task.Title)));
+            lines.Add(new SyncLine(task.Id, action, PmJson.OneLine(task.Title), kept));
         }
         return lines;
     }
@@ -245,7 +249,11 @@ public sealed record PromptFiles(string Directory)
 public sealed class SavePipeline(IHeadlessRunner runner)
 {
     public sealed record Result(string RecordPath, string? SummaryFailure, IReadOnlyList<SyncLine> Tasks, IReadOnlyList<SkippedTool> Skipped,
-        IReadOnlyList<SkippedTool> Warnings);
+        IReadOnlyList<SkippedTool> Warnings)
+    {
+        /// <summary>How many tasks kept a hand-written progress or next step over the summary.</summary>
+        public int KeptManual => Tasks.Count(t => t.KeptManual);
+    }
 
     public const string StepSnapshot = "snapshot";
     public const string StepSummarize = "summarize";

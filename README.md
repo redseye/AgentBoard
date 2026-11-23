@@ -18,14 +18,27 @@ for each task where it stands and what the next step is.
 - **A day-end record.** "Save day-end record" records the sessions that are open, and your own Claude Code writes, for each
   one, the topic, the progress and the next step. Each task on the board takes those over, and every record stays
   readable under *Day-end records*. When the summary fails, the list of sessions is still saved.
+- **Your own progress and next step.** On *Active* and *Done*, the pencil next to "Progress" or "Next step" lets you
+  rewrite that field yourself, for example with what has to happen before you mark the task done (Ctrl+Enter saves, Esc
+  cancels). A field you saved is tagged "Edited by you" and later day-end records leave it alone, while their summary
+  still shows under *Day-end records*; "Use the summary again" hands it back to the summary.
 - **Reopening sessions.** On the next day, tick the tasks on *Active* ("Select all closed" ticks every one that is not
   running) and press "Open selected": Windows Terminal opens each session again in its own folder, four to a tab in a 2×2
   grid or one tab each.
+- **Opening the working folder.** Each row on *Active*, and its detail panel, has an "Open folder" button that opens the
+  task's working folder in File Explorer. It is disabled, with the reason in its tooltip, when the task has no folder or
+  the folder no longer exists.
 - **Mail becomes tasks.** "Fetch mail" searches Gmail through Claude Code's Gmail connector (a search you set, such as
   `from:example.com`, over the last days). Each new thread becomes a task to start, sorted into your categories, with a
   short summary and suggested working folders. For each one the app makes a Mission folder,
   `Mission\<site>\PRO<n>`, with an `INFO.TXT` (a task spec written by Claude, then the original mail text as it was) and
   the mail's attachments. A thread whose ticket number matches an existing task is added to that task instead.
+- **A Mission box in every detail panel.** *To start*, *Active* and *Done* show the selected task's Mission folder: its
+  path, "Open folder" and the files in it. A mail task without a Mission folder, or whose folder is gone, gets
+  "Create Mission folder" instead, in any state: one Claude call with read-only Gmail tools builds the folder for that one
+  task in about half a minute to a minute. It needs what "Fetch mail" needs (the mail switch on, a search set, a usable
+  connector, Claude Code found), leaves the task's state and session as they are, and never overwrites an existing
+  folder. A task added by hand gets the button only once a mail thread has been attached to it.
 - **Adding tasks by hand.** "Add task" takes a title and, optionally, a ticket, category, brand, working folder and
   description.
 - **Starting work.** Select a task under *To start*, pick a working folder and a tool, and press "Start": the app writes
@@ -44,8 +57,8 @@ for each task where it stands and what the next step is.
 | Antigravity (`agy` CLI, not the IDE) | yes | yes | yes | yes | no |
 | OpenCode | no | no | no | no | no |
 
-- **Claude Code** is fully supported, and it is also what writes the day-end summaries and fetches mail, whichever tool a
-  session uses.
+- **Claude Code** is fully supported, and it is also what writes the day-end summaries, fetches mail and builds Mission
+  folders, whichever tool a session uses.
 - **Codex** keeps no record of whether a session is open, so the board shows its sessions as "Unknown", "Select all
   closed" skips them, and a day-end record includes the Codex CLI sessions active in the last 24 hours.
 - **Codex and Antigravity** cannot be given a session ID up front, so after "Start" the app looks for the new session
@@ -64,7 +77,7 @@ for each task where it stands and what the next step is.
 
 Optional:
 
-- The Gmail connector in Claude Code, for "Fetch mail": enable and authorize Gmail under Settings → Connectors on
+- The Gmail connector in Claude Code, for "Fetch mail" and "Create Mission folder": enable and authorize Gmail under Settings → Connectors on
   claude.ai with the account Claude Code is signed in with. Connectors may be unavailable when Claude Code is signed in
   with an API key.
 - The Codex CLI (`codex`) and the Antigravity CLI (`agy`), if you use them.
@@ -135,17 +148,18 @@ described in [docs/configuration.md](docs/configuration.md).
 - **Day-end summaries go through your own Claude Code.** For each recorded session the app hands `claude -p` the session's
   name, folder, title, first and last prompts and the end of the last reply, shortened. That call runs with no tools, no
   MCP servers and no saved session. Like any Claude Code prompt, Claude Code sends this text to Anthropic.
-- **Mail goes through your own Claude Code and its Gmail connector, read-only.** Only the Gmail search and read tools are
-  allowed, Claude Code's built-in tools are off, nothing can ask for permission, and every Gmail tool that could change
-  the mailbox (send, reply, forward, drafts, labels, spam, trash, attachment download) is on a deny list.
+- **Mail is read in two cases only: "Fetch mail" and "Create Mission folder".** Both go through your own Claude Code and
+  its Gmail connector, read-only. Only the Gmail search and read tools are allowed ("Create Mission folder" gets only the
+  read tools), Claude Code's built-in tools are off, nothing can ask for permission, and every Gmail tool that could
+  change the mailbox (send, reply, forward, drafts, labels, spam, trash, attachment download) is on a deny list.
 - **Mail text and attachments are stored locally**, in the tasks and Mission folders of your data folder. Attachments are
   taken out of the raw message by the app itself.
 - **Nothing is sent anywhere else.** The app has no telemetry, analytics or update check.
 - **Building is different from running:** `dotnet build` downloads NuGet packages, and the .NET SDK and Avalonia's build
   tooling send anonymous build telemetry unless you set `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `AVALONIA_TELEMETRY_OPTOUT=1`.
 
-"Fetch mail" and "Save day-end record" use your Claude Code plan's usage; building a Mission folder takes about half a
-minute to a minute per mail.
+"Fetch mail", "Create Mission folder" and "Save day-end record" use your Claude Code plan's usage; building a Mission
+folder takes about half a minute to a minute per mail.
 
 ## Known limitations
 

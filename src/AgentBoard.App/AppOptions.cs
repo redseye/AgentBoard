@@ -7,7 +7,8 @@ namespace AgentBoard.App;
 /// --screenshot: the screenshot is of that dialog instead of the main window; nothing is saved), --section general|start|tools|mail|categories
 /// (the settings section shown), --mail-state connected|needs-auth|not-found|signed-out|no-claude|unknown (a canned connector check
 /// instead of the real one, for screenshots; it also sets the Claude Code sign-in it implies, on the settings page, in the first-run
-/// wizard and in the --dialog setup-&lt;step&gt; screenshots),
+/// wizard and in the --dialog setup-&lt;step&gt; screenshots), --edit progress|next (only with --screenshot: the note editor of that
+/// field is opened on the task selected on an active or done page, showing its current text; nothing is saved),
 /// and the test hook --self-test open|start|mail (only with --dry-run): runs that action through the same code as its button,
 /// prints STATUS / COMMAND lines to stdout, takes the screenshot if asked, and exits. "mail" is a real mail fetch (it
 /// writes tasks and Mission folders under the root and spends Claude quota): use it on a scratch root only.
@@ -32,6 +33,7 @@ public sealed class AppOptions
     public string? MailState { get; private set; }
     public static readonly string[] MailStates = ["connected", "needs-auth", "not-found", "signed-out", "no-claude", "unknown"];
     public bool ScrollEnd { get; private set; }
+    public string? Edit { get; private set; }
 
     /// <summary>Set when the arguments are invalid: the key of the message (strings "args.&lt;key&gt;"); the app shows it and exits.</summary>
     public string? Error { get; private set; }
@@ -78,6 +80,11 @@ public sealed class AppOptions
                     if (state is not null && MailStates.Contains(state)) o.MailState = state;
                     else o.Fail("badMailState");
                     break;
+                case "--edit":
+                    var field = Value()?.ToLowerInvariant();
+                    if (field is "progress" or "next") o.Edit = field;
+                    else o.Fail("badEdit");
+                    break;
                 case "--self-test":
                     var test = Value()?.ToLowerInvariant();
                     if (test is "open" or "start" or "mail") o.SelfTest = test;
@@ -98,6 +105,7 @@ public sealed class AppOptions
         }
         if (o.SelfTest is not null && !o.DryRun) o.Fail("selfTestNeedsDryRun");
         if (o.Dialog is not null && o.Screenshot is null) o.Fail("dialogNeedsScreenshot");
+        if (o.Edit is not null && o.Screenshot is null) o.Fail("editNeedsScreenshot");
         return o;
     }
 

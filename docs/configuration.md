@@ -30,7 +30,7 @@ reading and keeps it when saving; you may delete it.
 | `tasks\<id>.brief.md` | The task brief that Start writes for the session it opens. |
 | `records\claude-sessions_<yyyyMMdd_HHmm>.json` | A day-end record: the sessions that were open, with their titles and last prompts. |
 | `records\claude-sessions_<yyyyMMdd_HHmm>.notes.json` | The summary of that record: topic, progress and next step per session. Missing when the summary failed. |
-| `Mission\<site>\PRO<n>\` | A folder that fetching mail made for one task mail: `INFO.TXT` (header, task spec, the original mail text) and the attachments. |
+| `Mission\<site>\PRO<n>\` | The Mission folder of one mail task, made by fetching mail or by "Create Mission folder" in a task's detail panel: `INFO.TXT` (header, task spec, the original mail text) and the attachments. The task file records its path. A new folder takes the number after the highest `PRO<n>` of that site, so it may reuse the number of a folder that no longer exists; an existing folder is never overwritten or reused. |
 | `TASK_SPEC_TEMPLATE.md` | Optional: your own template for the task spec in Mission folders. Without it the app uses the one it ships with. |
 | `categories.json.bak` | The categories file as it was before the app last saved it (or `repo-config.json.bak`). Only one is kept. `settings.json` and `app-config.json` get no backup. |
 | `ABOUT-THIS-FOLDER.txt` | A short guide to these files (`資料夾說明.txt` when set up in Chinese). The setup wizard writes it only into a new or empty folder; you may delete it. |
@@ -78,7 +78,7 @@ number of the wrong type is ignored, so its default applies; text fields take an
 | `tools.<id>.executable` | string | `""` (found automatically) | A path that replaces the automatic lookup. May not contain `;` `"` `'` `` ` `` `\|` `&` `<` `>` or line breaks. | `"C:\\Tools\\claude.exe"` |
 | `tools.<id>.extraArgs` | string | `""` | Extra arguments for opening and starting sessions (never for the background Claude calls). Letters, digits, spaces and `_ = - . / : \` only. | `"--model opus"` |
 | `shell` | string | `"auto"` | The PowerShell that runs session panes: `auto` (PowerShell 7 when found, else Windows PowerShell), `pwsh` or `powershell`. Anything else counts as `auto`. | `"pwsh"` |
-| `mail` | object | — | Fetching mail. | see below |
+| `mail` | object | — | Fetching mail. "Create Mission folder" needs the same: the switch on, a search, a usable connector. | see below |
 | `mail.enabled` | bool | on when `mail.query` is set | The mail switch. Without this key, mail counts as on whenever a query is set (files from before the switch). Settings writes it only when you flip the switch; the Mail step of the setup wizard writes it as `true` or `false`. | `true` |
 | `mail.query` | string | `""` | A Gmail search without the date part; line breaks become spaces. The app adds `newer_than:<days>d`. Empty: mail is never fetched. | `"from:example.com"` |
 | `mail.days` | whole number | `14` | How many days back the search looks, 1 to 365; other values count as 14. | `30` |

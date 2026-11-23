@@ -53,6 +53,13 @@
   "saveFailed": "Day-end record failed: {0}",
   "saveSkipped": "; tools not recorded: {0}",
   "saveWarnings": "; read problems: {0}",
+  "saveKeptManual": "; {0} tasks kept the text you wrote",
+  "saveKeptManual_one": "; 1 task kept the text you wrote",
+  "noteSaved": "Saved “{1}” of “{0}”",
+  "noteCleared": "Cleared “{1}” of “{0}”",
+  "noteReleased": "“{1}” of “{0}” follows the summary again from the next day-end record",
+  "noteSaveFailed": "Not saved: {0}",
+  "noteUnsaved": "“{1}” of “{0}” has changes that are not saved. Discard them? Choose No to keep editing and press “Save” or Ctrl+Enter.",
   "toolWarning": "{0}: {1}",
   "mailRunning": "Fetching mail…",
   "mailDone": "Mail fetched: {0} new tasks, now under “To start”",
@@ -67,6 +74,14 @@
   "missionFailure": "{0} ({1})",
   "missionOpenFailed": "Could not open the folder: {0}",
   "missionOpenUnsupported": "Opening folders is not supported on this operating system yet",
+  "missionRunning": "Creating the Mission folder…",
+  "missionCreating": "Creating the Mission folder for “{0}” (one Claude call, about half a minute to a minute)…",
+  "missionCreated": "Created the Mission folder for “{1}”: {2} ({0} attachments)",
+  "missionCreated_one": "Created the Mission folder for “{1}”: {2} (1 attachment)",
+  "missionNotSaved": "; {0} attachments were not saved (INFO.TXT says why)",
+  "missionNotSaved_one": "; 1 attachment was not saved (INFO.TXT says why)",
+  "missionRunningSession": ". The open session was started without access to this folder; if it should read it, tell it the path: {0}",
+  "missionCreateFailed": "Creating the Mission folder failed: {0}",
   "startOpenedMission": "Opened a session for “{0}”; it waits for your instructions. The brief is in {1}, the Mission folder is {2}",
   "startOpenedFoundMission": "Opened “{0}” and connected to the new session; it waits for your instructions. The brief is in {1}, the Mission folder is {2}",
   "mailAttached": ", {0} added to existing tasks",
@@ -102,10 +117,11 @@
     }
   },
   "fileProblem": {
-    "settings": "settings.json in the data folder cannot be read ({0}). The app runs with the default options for now and does not overwrite the file. Fix it or delete it, then restart the app.",
-    "rules": "The categories file {0} in the data folder cannot be read ({1}). The app runs without categories for now, so fetched mail goes to OTHER, and it does not overwrite the file. Fix it or delete it, then restart the app.",
-    "userConfig": "Your personal settings file app-config.json cannot be read ({0}). The app uses the default language for now and does not overwrite the file. Fix it or delete it, then restart the app.",
-    "backup": "A backup of it is next to it: {0}."
+    "settings": "settings.json in the data folder cannot be read. The app runs with the default options for now and does not overwrite the file. Fix it or delete it, then restart the app.",
+    "rules": "The categories file {0} in the data folder cannot be read. The app runs without categories for now, so fetched mail goes to OTHER, and it does not overwrite the file. Fix it or delete it, then restart the app.",
+    "userConfig": "Your personal settings file app-config.json cannot be read. The app uses the default language for now and does not overwrite the file. Fix it or delete it, then restart the app.",
+    "backup": "A backup of it is next to it: {0}.",
+    "detail": "Details: {0}"
   },
   "fileRefused": {
     "settings": "The options were not saved: settings.json could not be read when the app started, and the app never overwrites such a file. Fix it or delete it, then restart the app.",
@@ -137,12 +153,14 @@
     "badSize": "--size must look like 900x600",
     "selfTestNeedsDryRun": "--self-test only works together with --dry-run",
     "dialogNeedsScreenshot": "--dialog is only for screenshots (needs --screenshot)",
+    "badEdit": "--edit must be progress or next",
+    "editNeedsScreenshot": "--edit is only for screenshots (needs --screenshot)",
     "unknown": "Unknown argument {0}"
   },
   "claudeMissing": "Claude Code was not detected ({0}): day-end records and Fetch mail need it, so they are disabled",
   "settingsSaved": "Settings saved ({0})",
   "settingsSaveFailed": "Could not save the settings: {0}",
-  "settingsLoadFailed": "settings.json could not be read; using the defaults for now: {0}",
+  "settingsLoadFailed": "settings.json could not be read; using the defaults for now. Details: {0}",
   "settingsInvalid": "Settings not saved: fields of {0} contain characters that are not allowed",
   "noExe": "No executable found",
   "overrideOk": "Using the custom executable: {0}",
@@ -270,7 +288,7 @@
       "settings": "Settings"
     },
     "banner": {
-      "dryRun": "Dry run: “Open selected” and “Start” only show the command they would run and open no window. Everything else (Mark done, Restore, Add task, Fetch mail, Save day-end record, Save settings) still runs and writes data."
+      "dryRun": "Dry run: “Open selected” and “Start” only show the command they would run and open no window. Everything else (Mark done, Restore, Add task, Fetch mail, Create Mission folder, Save day-end record, Save settings) still runs and writes data."
     },
     "active": {
       "title": "Active",
@@ -295,7 +313,21 @@
     "mission": {
       "title": "Mission folder",
       "openTip": "Open this folder in File Explorer",
-      "open": "Open folder"
+      "open": "Open folder",
+      "none": "None yet",
+      "missing": "The recorded folder no longer exists: {0}",
+      "create": "Create Mission folder",
+      "createTip": "Builds the Mission folder from this mail (INFO.TXT and the attachments): one Claude call, about half a minute to a minute"
+    },
+    "note": {
+      "editTip": "Edit “{0}” by hand",
+      "manual": "Edited by you",
+      "manualTip": "You wrote this: day-end records leave it alone, and their summary still shows under “Day-end records”",
+      "useSummary": "Use the summary again",
+      "useSummaryTip": "The next day-end record writes the summary here again; the current text stays until then",
+      "save": "Save",
+      "keys": "Ctrl+Enter saves, Esc cancels",
+      "placeholder": "Leave it empty to clear this field"
     },
     "pending": {
       "title": "To start",
@@ -320,6 +352,8 @@
       "restoreTip": "Tasks with a session go back to Active, the others to To start",
       "restore": "Restore",
       "colDoneAt": "Completed",
+      "doneAtPrefix": "Completed ",
+      "detailHint": "Select a task above to see its Mission folder, progress and next step here.",
       "emptyTitle": "No finished tasks yet",
       "emptyText": "Select a task under “Active” or “To start” and press “Mark done” to move it here."
     },

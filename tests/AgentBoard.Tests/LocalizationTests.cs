@@ -63,7 +63,7 @@ public class LanguageResourceTests
         Assert.True(used.Count > 100, $"only {used.Count} keys found in the XAML");
         Assert.DoesNotContain(used, k => zh.Find(k) is null);
         foreach (var key in new[] { "rootNeedsFolder", "screenshotNeedsFile", "badTab", "badDialog", "selectNeedsId", "badSelfTest", "badTheme", "badSize",
-            "selfTestNeedsDryRun", "dialogNeedsScreenshot", "unknown" })
+            "selfTestNeedsDryRun", "dialogNeedsScreenshot", "badEdit", "editNeedsScreenshot", "unknown" })
             Assert.NotNull(zh.Find("args." + key));
         Assert.Equal("badTab", AppOptions.Parse(["--tab", "nope"]).Error);
         Assert.Equal(("unknown", "--nope"), (AppOptions.Parse(["--nope"]).Error, AppOptions.Parse(["--nope"]).ErrorDetail));
@@ -110,7 +110,7 @@ public class PromptLanguageTests
     {
         ["brief-template-manual.md"] = "3195520E1F84C3717E96499F2274F13D67305E80BF80A4446BD48841338B5324",
         ["brief-template.md"] = "29818169A92A84E5F644C300432FF6CF7C274DE148A7CA2EB34F7266F02D4E86",
-        ["mission-info.json"] = "EAC0CE7FBF8EF2BF9D2BF3AA80F85FC1FEB9AC0BCC4A973499E0A869007D08A8",
+        ["mission-info.json"] = "BEEB9E4C37FE4E9B0DA9CA23C540D7C8887D5886E0063D0C32629403A0AFA695",
         ["TASK_SPEC_TEMPLATE.md"] = "3665165C69DCADA76D3005599555F9E2155C2EB48AB91406ED9FEE4D23472818",
     };
 
@@ -164,6 +164,11 @@ public class PromptLanguageTests
         Assert.Contains("Ticket: QA00000001", info);
         Assert.Contains("==================== Original mail", info);
         Assert.Contains("(This thread has no attachments or inline pictures.)", info);
+        // The header says who prepared the folder, not how: fetching mail and the detail panel's button both make one.
+        Assert.Contains("(prepared automatically by AgentBoard;", info);
+        Assert.Contains("（由工作階段管理自動整理；", (string)zhLayout["layout"]!);
+        Assert.DoesNotContain("fetching mail", (string)enLayout["layout"]!);
+        Assert.DoesNotContain("收信", (string)zhLayout["layout"]!);
 
         // Every section heading of the zh-TW spec template has an English counterpart.
         int Headings(string file) => File.ReadAllLines(file).Count(l => l.StartsWith('#'));

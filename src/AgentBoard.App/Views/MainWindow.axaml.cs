@@ -29,6 +29,7 @@ public partial class MainWindow : Window, IUiHost
         vm.SelectedTab = Array.IndexOf(AppOptions.Tabs, options.Tab);
         if (options.Section is { } section) vm.SettingsSection = section;
         if (options.Select is { } id && !vm.SelectById(options.Tab, id)) Console.Error.WriteLine($"No {options.Tab} task with id {id}");
+        if (options.Edit is { } field) vm.EditNoteForScreenshot(field);
 
         _timer.Tick += async (_, _) => await vm.TickAsync();
         _timer.Start();
@@ -62,11 +63,12 @@ public partial class MainWindow : Window, IUiHost
 
     void OnClosing(object? sender, WindowClosingEventArgs e)
     {
-        // Closing with unsaved settings asks first, as leaving the settings page does (never in test runs).
-        if (_vm is { IsSettingsDirty: true } && !_options.IsTestRun && !_discardConfirmed)
+        // Closing with unsaved settings or an unsaved note asks first, as leaving the page does (never in test runs).
+        var unsaved = _vm is { IsSettingsDirty: true } ? _vm.Strings.Get("settingsUnsaved") : _vm is { HasUnsavedNote: true } ? _vm.UnsavedNoteQuestion : null;
+        if (unsaved is not null && !_options.IsTestRun && !_discardConfirmed)
         {
             e.Cancel = true;
-            _ = ConfirmDiscardAndCloseAsync();
+            _ = ConfirmDiscardAndCloseAsync(unsaved);
             return;
         }
         if (_vm is null || _vm.RequestClose(() => Dispatcher.UIThread.Post(Close)))
@@ -190,10 +192,10 @@ public partial class MainWindow : Window, IUiHost
         bitmap.Save(path, PngBitmapEncoderOptions.Default);
     }
 
-    async Task ConfirmDiscardAndCloseAsync()
+    async Task ConfirmDiscardAndCloseAsync(string question)
     {
         var s = _vm!.Strings;
-        if (!await ConfirmAsync(s.Get("settingsUnsaved"), s.Get("settingsUnsavedCaption"))) return;
+        if (!await ConfirmAsync(question, s.Get("settingsUnsavedCaption"))) return;
         _discardConfirmed = true;
         Close();
     }

@@ -19,15 +19,22 @@ public abstract class ToolTagged(string toolId) : ObservableObject
 /// <summary>One entry of a Mission folder as a detail panel lists it (folders end with a backslash).</summary>
 public sealed record MissionFileItem(string Name, string Size);
 
-/// <summary>A task's Mission folder for the detail panels: its path and what is in it (top level).</summary>
+/// <summary>
+/// A task's Mission folder for the detail panels (one box in every state): its path and what is in it (top level). A mail
+/// task (one with a thread) without a folder, or whose recorded folder is gone, offers to make one instead; a task without
+/// a thread shows no box.
+/// </summary>
 public sealed class MissionView
 {
     const int MaxEntries = 60;
 
-    public MissionView(string? folder, string relative = "")
+    public MissionView(PmTask task, string? folder, Strings s)
     {
+        TaskId = task.Id;
         Folder = folder ?? "";
-        Relative = folder is null ? "" : relative.Length > 0 ? relative : folder;
+        Relative = folder is null ? "" : task.Mission.Length > 0 ? task.Mission : folder;
+        CanCreate = folder is null && task.Mail is { ThreadId.Length: > 0 };
+        if (CanCreate) NoneText = MissionFolders.IsValidRelative(task.Mission) ? s.Format("ui.mission.missing", task.Mission) : s.Get("ui.mission.none");
         if (folder is null) return;
         try
         {
@@ -40,6 +47,7 @@ public sealed class MissionView
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Files = []; }
     }
 
+    public string TaskId { get; }
     public string Folder { get; }
 
     /// <summary>The folder as the task records it (Mission\site\PRO&lt;n&gt;), shorter to show than the full path.</summary>
@@ -47,12 +55,55 @@ public sealed class MissionView
     public bool HasMission => Folder.Length > 0;
     public IReadOnlyList<MissionFileItem> Files { get; } = [];
 
+    /// <summary>A mail task without a usable folder: the box says so (<see cref="NoneText"/>) and offers to make one.</summary>
+    public bool CanCreate { get; }
+    public string NoneText { get; } = "";
+    public bool ShowBox => HasMission || CanCreate;
+
     static string SizeText(long bytes) => bytes switch
     {
         < 1024 => Strings.Current.Format("size.bytes", bytes.ToString(CultureInfo.InvariantCulture)),
         < 1024 * 1024 => Strings.Current.Format("size.kb", (bytes / 1024.0).ToString("0.#", CultureInfo.InvariantCulture)),
         _ => Strings.Current.Format("size.mb", (bytes / 1024.0 / 1024.0).ToString("0.#", CultureInfo.InvariantCulture)),
     };
+}
+
+/// <summary>
+/// Progress or next step of an active or done task in its detail panel: the text, whether the user wrote it by hand
+/// (then a day-end record leaves it alone), and whether it is open in the editor (the draft lives in the board).
+/// </summary>
+public sealed partial class NoteView : ObservableObject
+{
+    public NoteView(PmTask task, NoteField field, Strings s)
+    {
+        TaskId = task.Id;
+        TaskTitle = BoardRules.OneLine(BoardRules.TitleOf(task) ?? s.Get("untitled"));
+        Field = field;
+        Label = s.Get(field == NoteField.Progress ? "ui.common.progress" : "ui.common.next");
+        Text = task.NoteOf(field);
+        IsManual = task.IsNoteManual(field);
+        EditTip = s.Format("ui.note.editTip", Label);
+    }
+
+    public string TaskId { get; }
+    public string TaskTitle { get; }
+    public NoteField Field { get; }
+    public string Label { get; }
+    public string Text { get; }
+    public bool IsManual { get; }
+    public string EditTip { get; }
+
+    [ObservableProperty] private bool _isEditing;
+
+    public bool ShowText => !IsEditing && Text.Length > 0;
+    public bool ShowEmpty => !IsEditing && Text.Length == 0;
+    public bool ShowEditButton => !IsEditing;
+    public bool ShowUseSummary => !IsEditing && IsManual;
+
+    partial void OnIsEditingChanged(bool value)
+    {
+        foreach (var name in new[] { nameof(ShowText), nameof(ShowEmpty), nameof(ShowEditButton), nameof(ShowUseSummary) }) OnPropertyChanged(name);
+    }
 }
 
 /// <summary>One row of the active list, plus what its detail panel shows.</summary>
@@ -63,7 +114,9 @@ public sealed partial class ActiveRow : ToolTagged
     public ActiveRow(PmTask task, string toolName, Strings s, Action tickChanged, string? missionFolder = null) : base(task.Session?.Tool ?? "")
     {
         _tickChanged = tickChanged;
-        Mission = new MissionView(missionFolder, task.Mission);
+        Mission = new MissionView(task, missionFolder, s);
+        ProgressNote = new NoteView(task, NoteField.Progress, s);
+        NextNote = new NoteView(task, NoteField.Next, s);
         Task = task;
         var title = BoardRules.TitleOf(task) ?? s.Get("untitled");
         Title = BoardRules.OneLine(title);
@@ -83,6 +136,9 @@ public sealed partial class ActiveRow : ToolTagged
 
     public PmTask Task { get; }
     public MissionView Mission { get; }
+    public NoteView ProgressNote { get; }
+    public NoteView NextNote { get; }
+    public NoteView Note(NoteField field) => field == NoteField.Progress ? ProgressNote : NextNote;
     public string Id => Task.Id;
     public string SessionId => Task.Session?.SessionId ?? "";
     public string Ticket => Task.Ticket;
@@ -98,13 +154,10 @@ public sealed partial class ActiveRow : ToolTagged
     public string Cwd => Task.Cwd;
     public bool CanOpenFolder { get; }
     public string OpenFolderTip { get; }
-    public string Progress => Task.Progress;
     public string NextText => Task.Next;
     public string LastPrompt => Task.LastPrompt;
     public string SessionName => Task.Session?.Name ?? "";
     public string RecordedAt => Task.RecordedAt;
-    public bool HasProgress => Progress.Length > 0;
-    public bool HasNext => NextText.Length > 0;
     public bool HasLastPrompt => LastPrompt.Length > 0;
 
     [ObservableProperty] private bool _isChecked;
@@ -146,7 +199,7 @@ public sealed partial class ActiveRow : ToolTagged
 public sealed class PendingRow(PmTask task, Strings s, string? missionFolder = null)
 {
     public PmTask Task { get; } = task;
-    public MissionView Mission { get; } = new(missionFolder, task.Mission);
+    public MissionView Mission { get; } = new(task, missionFolder, s);
     public string Id => Task.Id;
     public string Ticket => Task.Ticket;
     public bool HasTicket => Ticket.Length > 0;
@@ -263,15 +316,21 @@ public sealed class RecordSessionRow : ToolTagged
     public bool MissingNote { get; }
 }
 
-/// <summary>One row of the done list.</summary>
-public sealed class DoneRow(PmTask task, Strings s)
+/// <summary>One row of the done list, plus what its detail panel shows.</summary>
+public sealed class DoneRow(PmTask task, Strings s, string? missionFolder = null)
 {
     public PmTask Task { get; } = task;
+    public MissionView Mission { get; } = new(task, missionFolder, s);
+    public NoteView ProgressNote { get; } = new(task, NoteField.Progress, s);
+    public NoteView NextNote { get; } = new(task, NoteField.Next, s);
+    public NoteView Note(NoteField field) => field == NoteField.Progress ? ProgressNote : NextNote;
     public string Id => Task.Id;
     public string Ticket => Task.Ticket;
     public bool HasTicket => Ticket.Length > 0;
     public string Title { get; } = BoardRules.OneLine(BoardRules.TitleOf(task) ?? s.Get("untitled"));
     public string Folder => BoardRules.ShortFolder(Task.Cwd);
+    public string Cwd => Task.Cwd;
+    public bool HasCwd => Cwd.Length > 0;
     public string DoneAt => Task.UpdatedAt;
 }
 

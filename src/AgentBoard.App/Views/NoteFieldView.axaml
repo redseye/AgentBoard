@@ -1,0 +1,48 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AgentBoard.App.ViewModels"
+             xmlns:ctl="using:AgentBoard.App.Controls"
+             xmlns:l="using:AgentBoard.App"
+             x:Class="AgentBoard.App.Views.NoteFieldView"
+             x:DataType="vm:NoteView">
+  <!-- Progress or next step in the active and done detail panels. At rest: the label with a quiet pencil, and for a field
+       written by hand a tag and "use the summary again". Editing: a multi-line box with Save and Cancel (Ctrl+Enter / Esc).
+       The draft and the commands are the board's. -->
+  <StackPanel>
+    <!-- A wrap panel: in a narrow window "use the summary again" moves under the label instead of being cut off. -->
+    <WrapPanel Orientation="Horizontal" Margin="0,0,0,4">
+      <TextBlock Classes="section" Text="{Binding Label}" Margin="0,0,6,0" VerticalAlignment="Center"/>
+      <!-- The pencil's hit area overhangs the label line, so the panel keeps its height. -->
+      <Button Classes="ghost" Width="26" Height="26" MinHeight="0" Padding="0" Margin="-2,-6,6,-6" VerticalAlignment="Center"
+              IsVisible="{Binding ShowEditButton, FallbackValue=False}"
+              Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).EditNoteCommand}" CommandParameter="{Binding}"
+              IsEnabled="{Binding $parent[Window].((vm:MainViewModel)DataContext).CanEditNotes}"
+              ToolTip.Tip="{Binding EditTip}" ToolTip.ShowOnDisabled="True">
+        <ctl:Icon Data="{DynamicResource Icon.Edit}" Width="14" Height="14"/>
+      </Button>
+      <Border Classes="tag" Margin="0,0,6,0" IsVisible="{Binding IsManual, FallbackValue=False}" ToolTip.Tip="{l:Tr ui.note.manualTip}">
+        <TextBlock Text="{l:Tr ui.note.manual}"/>
+      </Border>
+      <!-- A smaller overhang than the pencil's: on a line of its own it must not reach into the label line above. -->
+      <Button Classes="ghost" MinHeight="0" Padding="6,1" Margin="0,-3" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeCaption}"
+              IsVisible="{Binding ShowUseSummary, FallbackValue=False}" Content="{l:Tr ui.note.useSummary}"
+              Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).UseSummaryCommand}" CommandParameter="{Binding}"
+              IsEnabled="{Binding $parent[Window].((vm:MainViewModel)DataContext).CanEditNotes}"
+              ToolTip.Tip="{l:Tr ui.note.useSummaryTip}" ToolTip.ShowOnDisabled="True"/>
+    </WrapPanel>
+    <SelectableTextBlock Classes="body" Text="{Binding Text}" IsVisible="{Binding ShowText, FallbackValue=False}"/>
+    <TextBlock Classes="caption" Text="{l:Tr ui.active.nothingYet}" IsVisible="{Binding ShowEmpty, FallbackValue=False}"/>
+    <StackPanel x:Name="EditorPanel" Spacing="8" IsVisible="{Binding IsEditing, FallbackValue=False}">
+      <TextBox x:Name="Editor" AcceptsReturn="True" TextWrapping="Wrap" MinHeight="76" MaxHeight="220" MaxWidth="820" HorizontalAlignment="Stretch"
+               Text="{Binding $parent[Window].((vm:MainViewModel)DataContext).NoteDraft}" PlaceholderText="{l:Tr ui.note.placeholder}"/>
+      <!-- A wrap panel: in a narrow window the key hint moves under the buttons instead of being cut off. -->
+      <WrapPanel Orientation="Horizontal">
+        <Button Content="{l:Tr ui.note.save}" MinWidth="72" Margin="0,0,8,0"
+                Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).SaveNoteCommand}"
+                IsEnabled="{Binding $parent[Window].((vm:MainViewModel)DataContext).CanEditNotes}"/>
+        <Button Classes="ghost" Content="{l:Tr ui.common.cancel}" Margin="0,0,12,0" Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).CancelNoteCommand}"/>
+        <TextBlock Classes="caption" Text="{l:Tr ui.note.keys}" VerticalAlignment="Center"/>
+      </WrapPanel>
+    </StackPanel>
+  </StackPanel>
+</UserControl>

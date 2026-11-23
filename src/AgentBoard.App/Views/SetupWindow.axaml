@@ -271,7 +271,9 @@
                       </Border>
                       <StackPanel Grid.Column="1" Margin="8,0,0,0" Spacing="2">
                         <TextBlock Text="{Binding Purpose}" TextWrapping="Wrap" FontWeight="SemiBold" IsVisible="{Binding HasPurpose}"/>
-                        <TextBlock Text="{Binding Path}" TextWrapping="Wrap" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSizeCaption}"/>
+                        <!-- One line: a long path loses its start (the file name stays), the tooltip has all of it. -->
+                        <TextBlock Text="{Binding Path}" TextTrimming="LeadingCharacterEllipsis" ToolTip.Tip="{Binding Path}"
+                                   FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSizeCaption}"/>
                         <TextBlock Classes="caption" Text="{Binding Detail}" TextWrapping="Wrap" IsVisible="{Binding HasDetail}"/>
                       </StackPanel>
                     </Grid>

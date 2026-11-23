@@ -42,10 +42,12 @@ public sealed class TaskStore(string root)
     }
 
     /// <summary>Sets updatedAt and writes the file atomically: a temp file next to it, then replace.</summary>
-    public void Save(PmTask task)
+    public void Save(PmTask task) => Write(task, stamp: true);
+
+    void Write(PmTask task, bool stamp)
     {
         if (!IsValidId(task.Id)) throw new InvalidOperationException($"Invalid task id: '{task.Id}'");
-        task.UpdatedAt = PmTime.Now();
+        if (stamp) task.UpdatedAt = PmTime.Now();
         Directory.CreateDirectory(TasksDir);
         PmJson.WriteFileAtomic(PathOf(task.Id), task.Json);
     }
@@ -74,6 +76,22 @@ public sealed class TaskStore(string root)
         var task = Load(id) ?? throw new InvalidOperationException($"Task not found: {id}");
         task.Status = status;
         Save(task);
+    }
+
+    /// <summary>
+    /// A note field written by hand on the board: the file is read again just before the write, so only that field (when
+    /// <paramref name="text"/> is not null) and its manual flag change; whatever else changed on disk meanwhile is kept.
+    /// Returns the saved task, or null when the task file is gone or cannot be read (nothing is written then).
+    /// A done task keeps its updatedAt: the done list shows it as the completion time and sorts by it.
+    /// </summary>
+    public PmTask? EditNote(string id, NoteField field, string? text, bool manual)
+    {
+        var task = Load(id);
+        if (task is null) return null;
+        if (text is not null) task.SetNote(field, text);
+        task.SetNoteManual(field, manual);
+        Write(task, stamp: !PmStatus.Is(task, PmStatus.Done));
+        return task;
     }
 
     static PmTask? TryRead(string file)

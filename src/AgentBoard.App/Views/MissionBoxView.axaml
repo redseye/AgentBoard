@@ -1,0 +1,52 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AgentBoard.App.ViewModels"
+             xmlns:ctl="using:AgentBoard.App.Controls"
+             xmlns:l="using:AgentBoard.App"
+             x:Class="AgentBoard.App.Views.MissionBoxView"
+             x:DataType="vm:MissionView">
+  <!-- A task's Mission folder (INFO.TXT with the spec and the original mail, plus the attachments) in every detail panel: its
+       path, "open folder" and the files; a mail task without one says so and offers to make it (the commands are the board's). -->
+  <Border Classes="mission" Classes.create="{Binding CanCreate}" IsVisible="{Binding ShowBox, FallbackValue=False}">
+    <StackPanel Spacing="8">
+      <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+        <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,8,0"/>
+        <TextBlock Grid.Column="1" Text="{l:Tr ui.mission.title}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+        <SelectableTextBlock Grid.Column="2" Text="{Binding Relative}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSizeCaption}"
+                             Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                             ToolTip.Tip="{Binding Folder}" IsVisible="{Binding HasMission}"/>
+        <Button Grid.Column="3" Margin="12,0,0,0" IsVisible="{Binding HasMission}"
+                Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).OpenMissionFolderCommand}" CommandParameter="{Binding Folder}"
+                ToolTip.Tip="{l:Tr ui.mission.openTip}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <ctl:Icon Data="{DynamicResource Icon.Open}" Width="15" Height="15"/>
+            <TextBlock Text="{l:Tr ui.mission.open}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+        <TextBlock Grid.Column="2" Classes="caption" Text="{Binding NoneText}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                   ToolTip.Tip="{Binding NoneText}" IsVisible="{Binding CanCreate}"/>
+        <Button Grid.Column="3" Margin="12,0,0,0" IsVisible="{Binding CanCreate}"
+                Command="{Binding $parent[Window].((vm:MainViewModel)DataContext).CreateMissionCommand}" CommandParameter="{Binding}"
+                IsEnabled="{Binding $parent[Window].((vm:MainViewModel)DataContext).CanCreateMission}"
+                ToolTip.Tip="{Binding $parent[Window].((vm:MainViewModel)DataContext).CreateMissionTip}" ToolTip.ShowOnDisabled="True">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <ctl:Icon Data="{DynamicResource Icon.Add}" Width="15" Height="15"/>
+            <TextBlock Text="{l:Tr ui.mission.create}" VerticalAlignment="Center"/>
+          </StackPanel>
+        </Button>
+      </Grid>
+      <ItemsControl ItemsSource="{Binding Files}" IsVisible="{Binding HasMission}">
+        <ItemsControl.ItemsPanel>
+          <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+        </ItemsControl.ItemsPanel>
+        <ItemsControl.ItemTemplate>
+          <DataTemplate x:DataType="vm:MissionFileItem">
+            <Border Classes="chip" Margin="0,0,6,4">
+              <TextBlock><Run Text="{Binding Name}"/><Run Text="  "/><Run Text="{Binding Size}" Foreground="{DynamicResource TextTertiaryBrush}"/></TextBlock>
+            </Border>
+          </DataTemplate>
+        </ItemsControl.ItemTemplate>
+      </ItemsControl>
+    </StackPanel>
+  </Border>
+</UserControl>

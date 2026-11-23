@@ -245,7 +245,13 @@ public class InvalidFileTests
         t.File(@"data\categories.json", TestRules.RulesFile);
         var vm = ConfigFixture.Page(root);                                                 // starts, on the defaults
         var problem = Assert.Single(vm.FileProblems);
-        Assert.Equal((ConfigFixture.S.Format("fileProblem.settings", error), false, true), (problem.Text, problem.InProfile, problem.InDataFolder));
+        Assert.Equal((ConfigFixture.S.Get("fileProblem.settings"), false, true), (problem.Text, problem.InProfile, problem.InDataFolder));
+        // The localized sentence first, the parser's words on their own line; the status line does not repeat them.
+        Assert.Equal("詳細：" + error, problem.Detail);
+        Assert.DoesNotContain(error!, problem.Text);
+        Assert.DoesNotContain(error!, vm.StatusText);
+        Assert.False(vm.StatusIsError);
+        Assert.Equal("Details: " + error, Strings.Load(UiLanguage.English).Format("fileProblem.detail", error));
         vm.Categories.NewCategoryName = "JOBS";
         vm.Categories.AddCategoryCommand.Execute(null);
         vm.Mail.Query = "from:changed.example";
@@ -273,8 +279,9 @@ public class InvalidFileTests
 
         var vm = ConfigFixture.Page(root);                                                 // a broken rules file does not stop the page
         var problem = Assert.Single(vm.FileProblems);
-        Assert.Equal(ConfigFixture.S.Format("fileProblem.rules", "categories.json", config.LoadError) + " " + ConfigFixture.S.Format("fileProblem.backup", "categories.json.bak"),
+        Assert.Equal(ConfigFixture.S.Format("fileProblem.rules", "categories.json") + " " + ConfigFixture.S.Format("fileProblem.backup", "categories.json.bak"),
             problem.Text);
+        Assert.Equal(ConfigFixture.S.Format("fileProblem.detail", config.LoadError), problem.Detail);
         Assert.True(problem.InDataFolder);
         Assert.False(vm.Categories.CanEdit);
         Assert.Throws<InvalidOperationException>(() => vm.Categories.Save(root));
@@ -303,7 +310,7 @@ public class InvalidFileTests
 
         var vm = ConfigFixture.Page(root, profile, new ConfigFixture.PickingHost(t.Dir("elsewhere")));
         var problem = Assert.Single(vm.FileProblems);
-        Assert.Equal((ConfigFixture.S.Format("fileProblem.userConfig", error), true), (problem.Text, problem.InProfile));
+        Assert.Equal((ConfigFixture.S.Get("fileProblem.userConfig"), true, ConfigFixture.S.Format("fileProblem.detail", error)), (problem.Text, problem.InProfile, problem.Detail));
         vm.SelectedLanguage = vm.LanguageChoices.Single(c => c.Value == UiLanguage.English);
         vm.SaveSettingsCommand.Execute(null);
         Assert.Contains(ConfigFixture.S.Get("fileRefused.language"), vm.StatusText);
@@ -439,6 +446,8 @@ public class FolderGuideTests
         Assert.DoesNotContain("{{", text);
         foreach (var part in new[] { "settings.json", "categories.json", @"tasks\", @"records\", @"Mission\", "TASK_SPEC_TEMPLATE.md", "*.bak", AppConfig.PathIn(profile), name })
             Assert.Contains(part, text);
+        // Mission folders come from fetching mail or from the detail panel's button: the guide names both, the button as the UI does.
+        Assert.Contains(Strings.Load(language).Get("ui.mission.create"), text);
         Assert.Equal(language == UiLanguage.English, text.StartsWith("ABOUT THIS FOLDER", StringComparison.Ordinal));
         var other = ConfigFiles.GuideName(Strings.Load(language == UiLanguage.English ? UiLanguage.Chinese : UiLanguage.English));
         Assert.False(File.Exists(Path.Combine(root, other)));
@@ -801,5 +810,40 @@ public class WizardSettingsParityTests
         vm.GoTo(SetupViewModel.IndexOf(SetupViewModel.StepClaude));
         Assert.Equal(signIn, vm.ClaudeStatus.Result!.State);
         Assert.Equal(signIn, SetupViewModel.Services.SignInOf(canned).State);
+    }
+}
+
+/// <summary>Small layout fixes: the terminal block sits in a card, and long paths in the wizard's summary never break mid-name.</summary>
+public class LayoutPolishTests
+{
+    [Fact]
+    public void The_terminal_block_of_starting_work_is_a_card_like_its_neighbours()
+    {
+        var settings = File.ReadAllText(Path.Combine(Repo.App, "Views", "SettingsView.axaml"));
+        var card = settings.IndexOf("<Border Classes=\"card terminal\"", StringComparison.Ordinal);
+        Assert.True(card > settings.IndexOf("IsVisible=\"{Binding IsStartSection}\"", StringComparison.Ordinal));
+        // The card holds the heading, the shared control and the hint, and closes the section.
+        var block = settings[card..settings.IndexOf("<!-- ======================= Tools", StringComparison.Ordinal)];
+        Assert.Contains("{l:Tr setup.steps.terminal}", block);
+        Assert.Contains("<views:TerminalStatusView DataContext=\"{Binding Terminal}\"/>", block);
+        Assert.Contains("{l:Tr ui.settings.shellHint}", block);
+        Assert.Matches(@"</Border>\s*</StackPanel>\s*$", block);
+    }
+
+    [Fact]
+    public void Summary_paths_stay_on_one_line_or_break_only_after_a_separator()
+    {
+        var setup = File.ReadAllText(Path.Combine(Repo.App, "Views", "SetupWindow.axaml"));
+        Assert.Contains("Text=\"{Binding Path}\" TextTrimming=\"LeadingCharacterEllipsis\" ToolTip.Tip=\"{Binding Path}\"", setup);
+
+        using var t = new TempRoot();
+        var profile = Path.Combine(t.Path, "profile");
+        var target = Path.Combine(t.Path, "new-root");
+        var wizard = new SetupViewModel(ConfigFixture.Wizard(profile, t.Dir("docs")), ConfigFixture.S, new SetupChoices { DataRoot = target });
+        ConfigFixture.WalkTo(wizard, SetupViewModel.StepSummary);
+        var detail = wizard.SummaryItems.Single(i => i.Path == AppConfig.PathIn(profile)).Detail;
+        // A zero-width space after each separator, a word joiner after the drive's colon; the text reads the same.
+        Assert.Contains(target.Replace(":\\", ":\u2060\\").Replace("\\", "\\\u200B"), detail);
+        Assert.Contains(target, detail.Replace("\u200B", "").Replace("\u2060", ""));
     }
 }

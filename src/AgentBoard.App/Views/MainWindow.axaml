@@ -132,7 +132,11 @@
                           Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).OpenDataFolderCommand}"/>
                   <Button DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" Content="{l:Tr ui.settings.where.openProfile}" IsVisible="{Binding InProfile}"
                           Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).OpenProfileFolderCommand}"/>
-                  <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                  <!-- The sentence in the UI language first; the parser's own (English) words on their own line after it. -->
+                  <StackPanel VerticalAlignment="Center" Spacing="2">
+                    <TextBlock Text="{Binding Text}" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding Detail}" IsVisible="{Binding HasDetail}" TextWrapping="Wrap" FontSize="{DynamicResource FontSizeCaption}"/>
+                  </StackPanel>
                 </DockPanel>
               </Border>
             </DataTemplate>
@@ -290,47 +294,11 @@
                         </TextBlock>
                       </WrapPanel>
                     </StackPanel>
-                    <Border Classes="mission" IsVisible="{Binding SelectedActive.Mission.HasMission}">
-                      <StackPanel Spacing="8">
-                        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-                          <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                          <TextBlock Grid.Column="1" Text="{l:Tr ui.mission.title}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                          <SelectableTextBlock Grid.Column="2" Text="{Binding SelectedActive.Mission.Relative}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSizeCaption}"
-                                               Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                               ToolTip.Tip="{Binding SelectedActive.Mission.Folder}"/>
-                          <Button Grid.Column="3" Margin="12,0,0,0" Command="{Binding OpenMissionFolderCommand}" CommandParameter="{Binding SelectedActive.Mission.Folder}"
-                                  ToolTip.Tip="{l:Tr ui.mission.openTip}">
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                              <ctl:Icon Data="{DynamicResource Icon.Open}" Width="15" Height="15"/>
-                              <TextBlock Text="{l:Tr ui.mission.open}" VerticalAlignment="Center"/>
-                            </StackPanel>
-                          </Button>
-                        </Grid>
-                        <ItemsControl ItemsSource="{Binding SelectedActive.Mission.Files}">
-                          <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
-                          </ItemsControl.ItemsPanel>
-                          <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="vm:MissionFileItem">
-                              <Border Classes="chip" Margin="0,0,6,4">
-                                <TextBlock><Run Text="{Binding Name}"/><Run Text="  "/><Run Text="{Binding Size}" Foreground="{DynamicResource TextTertiaryBrush}"/></TextBlock>
-                              </Border>
-                            </DataTemplate>
-                          </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                      </StackPanel>
-                    </Border>
+                    <views:MissionBoxView DataContext="{Binding SelectedActive.Mission}"/>
+                    <!-- Progress and next step: written by the day-end summary, or by hand (the pencil; see NoteFieldView) -->
                     <Grid ColumnDefinitions="*,24,*">
-                      <StackPanel Grid.Column="0">
-                        <TextBlock Classes="section" Text="{l:Tr ui.common.progress}"/>
-                        <SelectableTextBlock Classes="body" Text="{Binding SelectedActive.Progress}" IsVisible="{Binding SelectedActive.HasProgress}"/>
-                        <TextBlock Classes="caption" Text="{l:Tr ui.active.nothingYet}" IsVisible="{Binding !SelectedActive.HasProgress}"/>
-                      </StackPanel>
-                      <StackPanel Grid.Column="2">
-                        <TextBlock Classes="section" Text="{l:Tr ui.common.next}"/>
-                        <SelectableTextBlock Classes="body" Text="{Binding SelectedActive.NextText}" IsVisible="{Binding SelectedActive.HasNext}"/>
-                        <TextBlock Classes="caption" Text="{l:Tr ui.active.nothingYet}" IsVisible="{Binding !SelectedActive.HasNext}"/>
-                      </StackPanel>
+                      <views:NoteFieldView Grid.Column="0" DataContext="{Binding SelectedActive.ProgressNote}"/>
+                      <views:NoteFieldView Grid.Column="2" DataContext="{Binding SelectedActive.NextNote}"/>
                     </Grid>
                     <StackPanel IsVisible="{Binding SelectedActive.HasLastPrompt}">
                       <TextBlock Classes="section" Text="{l:Tr ui.common.lastPrompt}"/>
@@ -467,38 +435,9 @@
                           <TextBlock Classes="caption" Margin="0,1,0,4" VerticalAlignment="Center" Text="{Binding SelectedPending.DateDetail}"/>
                         </WrapPanel>
                       </StackPanel>
-                      <!-- The Mission folder the mail fetch made (INFO.TXT with the spec and the original mail, plus the
-                           attachments): right under the title, so it is seen before the summary. -->
-                      <Border Classes="mission" IsVisible="{Binding SelectedPending.Mission.HasMission}">
-                        <StackPanel Spacing="8">
-                          <Grid ColumnDefinitions="Auto,Auto,*,Auto">
-                            <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,8,0"/>
-                            <TextBlock Grid.Column="1" Text="{l:Tr ui.mission.title}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
-                            <SelectableTextBlock Grid.Column="2" Text="{Binding SelectedPending.Mission.Relative}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSizeCaption}"
-                                                 Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
-                                                 ToolTip.Tip="{Binding SelectedPending.Mission.Folder}"/>
-                            <Button Grid.Column="3" Margin="12,0,0,0" Command="{Binding OpenMissionFolderCommand}" CommandParameter="{Binding SelectedPending.Mission.Folder}"
-                                    ToolTip.Tip="{l:Tr ui.mission.openTip}">
-                              <StackPanel Orientation="Horizontal" Spacing="6">
-                                <ctl:Icon Data="{DynamicResource Icon.Open}" Width="15" Height="15"/>
-                                <TextBlock Text="{l:Tr ui.mission.open}" VerticalAlignment="Center"/>
-                              </StackPanel>
-                            </Button>
-                          </Grid>
-                          <ItemsControl ItemsSource="{Binding SelectedPending.Mission.Files}">
-                            <ItemsControl.ItemsPanel>
-                              <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                              <DataTemplate x:DataType="vm:MissionFileItem">
-                                <Border Classes="chip" Margin="0,0,6,4">
-                                  <TextBlock><Run Text="{Binding Name}"/><Run Text="  "/><Run Text="{Binding Size}" Foreground="{DynamicResource TextTertiaryBrush}"/></TextBlock>
-                                </Border>
-                              </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                          </ItemsControl>
-                        </StackPanel>
-                      </Border>
+                      <!-- The Mission folder (or, for a mail task without one, the button that makes it): right under the
+                           title, so it is seen before the summary. -->
+                      <views:MissionBoxView DataContext="{Binding SelectedPending.Mission}"/>
                       <!-- A task added by hand shows its description; a mail task its summary (both once a mail was attached by ticket). -->
                       <StackPanel IsVisible="{Binding SelectedPending.ShowDescription}">
                         <TextBlock Classes="section" Text="{l:Tr ui.pending.description}"/>
@@ -518,7 +457,13 @@
           </Grid>
 
           <!-- ======================= Done ======================= -->
-          <Grid IsVisible="{Binding IsDonePage}" Margin="{DynamicResource PagePadding}" RowDefinitions="Auto,*">
+          <Grid IsVisible="{Binding IsDonePage}" Margin="{DynamicResource PagePadding}">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*" MinHeight="150"/>
+              <RowDefinition Height="10"/>
+              <RowDefinition Height="0.6*" MinHeight="150"/>
+            </Grid.RowDefinitions>
             <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
               <StackPanel VerticalAlignment="Center">
                 <TextBlock Classes="pageTitle" Text="{l:Tr ui.done.title}"/>
@@ -532,7 +477,7 @@
                 </StackPanel>
               </Button>
             </Grid>
-            <Border Grid.Row="1" Classes="card" ClipToBounds="True">
+            <Border Grid.Row="1" Classes="card" MinHeight="120" ClipToBounds="True">
               <Panel>
                 <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasDone}">
                   <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
@@ -566,6 +511,43 @@
                   <TextBlock Classes="caption" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460"
                              Text="{l:Tr ui.done.emptyText}"/>
                 </StackPanel>
+              </Panel>
+            </Border>
+
+            <GridSplitter Grid.Row="2" Classes="rows" ResizeDirection="Rows" HorizontalAlignment="Stretch"/>
+
+            <!-- The selected task: what it was, where, when it was done, its Mission folder (the same box as the other pages),
+                 and its progress and next step (editable as on Active) -->
+            <Border Grid.Row="3" Classes="card">
+              <Panel>
+                <TextBlock IsVisible="{Binding !HasDoneSelection}" Classes="caption" Text="{l:Tr ui.done.detailHint}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <ScrollViewer IsVisible="{Binding HasDoneSelection}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel Margin="{DynamicResource CardPadding}" Spacing="14">
+                    <StackPanel Spacing="8">
+                      <SelectableTextBlock Text="{Binding SelectedDone.Title}" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                      <WrapPanel Orientation="Horizontal">
+                        <Border Classes="chip" IsVisible="{Binding SelectedDone.HasTicket}" Margin="0,0,8,4">
+                          <TextBlock Text="{Binding SelectedDone.Ticket}"/>
+                        </Border>
+                        <TextBlock Classes="caption" Margin="0,1,0,4" VerticalAlignment="Center">
+                          <Run Text="{l:Tr ui.done.doneAtPrefix}"/><Run Text="{Binding SelectedDone.DoneAt}"/>
+                        </TextBlock>
+                      </WrapPanel>
+                      <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding SelectedDone.HasCwd}">
+                        <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="15" Height="15" Foreground="{DynamicResource TextTertiaryBrush}"
+                                  VerticalAlignment="Top" Margin="0,1,5,0"/>
+                        <SelectableTextBlock Grid.Column="1" Text="{Binding SelectedDone.Cwd}" FontSize="{DynamicResource FontSizeCaption}"
+                                             Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                      </Grid>
+                    </StackPanel>
+                    <views:MissionBoxView DataContext="{Binding SelectedDone.Mission}"/>
+                    <Grid ColumnDefinitions="*,24,*">
+                      <views:NoteFieldView Grid.Column="0" DataContext="{Binding SelectedDone.ProgressNote}"/>
+                      <views:NoteFieldView Grid.Column="2" DataContext="{Binding SelectedDone.NextNote}"/>
+                    </Grid>
+                  </StackPanel>
+                </ScrollViewer>
               </Panel>
             </Border>
           </Grid>

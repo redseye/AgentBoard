@@ -19,8 +19,9 @@ What it holds:
 Keep `--dry-run`: the sessions are invented, so "Open selected" and "Start" should only show the command they would run.
 "Open selected" skips the invented sessions (their folders and transcripts do not exist), and "Start" reports a missing
 folder until you choose an existing one with "Browse…". Everything else still writes into this folder (Mark done, Add task, Save settings
-and so on); `git checkout -- demo/data` and `git clean -fd demo/data` put it back. "Fetch mail" and "Save day-end record"
-would call your own Claude Code for real (and record your real open sessions here), so do not press them on the demo.
+and so on); `git checkout -- demo/data` and `git clean -fd demo/data` put it back. "Fetch mail", "Create Mission folder"
+and "Save day-end record" would call your own Claude Code for real (and record your real open sessions here), so do not
+press them on the demo.
 
 The folders in `categories.json` (`C:\Work\...`) do not need to exist. See [docs/configuration.md](../docs/configuration.md)
 for what each file holds.

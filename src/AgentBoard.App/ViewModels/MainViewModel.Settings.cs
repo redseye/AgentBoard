@@ -7,10 +7,14 @@ using AgentBoard.Core.Platform;
 
 namespace AgentBoard.App.ViewModels;
 
-/// <summary>A file that could not be read at start: what the app does meanwhile, and whether it is in the profile folder (else the data folder).</summary>
-public sealed record FileProblem(string Text, bool InProfile)
+/// <summary>
+/// A file that could not be read at start: what the app does meanwhile, the parser's own words as a separate "Details" line,
+/// and whether it is in the profile folder (else the data folder).
+/// </summary>
+public sealed record FileProblem(string Text, bool InProfile, string Detail = "")
 {
     public bool InDataFolder => !InProfile;
+    public bool HasDetail => Detail.Length > 0;
 }
 
 /// <summary>One "I want to ..." entry of the settings page's storage block.</summary>
@@ -69,7 +73,7 @@ public sealed partial class MainViewModel
     /// <summary>True while the page shows values that differ from the saved files.</summary>
     [ObservableProperty] private bool _isSettingsDirty;
 
-    /// <summary>The guard started by leaving the settings page with unsaved changes (tests await it).</summary>
+    /// <summary>The guard started by leaving the settings page, or an open note editor, with unsaved changes (tests await it).</summary>
     public Task? PendingLeave { get; private set; }
 
     string FormSnapshot() => string.Join("\u0001", new[]
@@ -85,6 +89,8 @@ public sealed partial class MainViewModel
 
     partial void OnSelectedTabChanged(int oldValue, int newValue)
     {
+        // Leaving the active or done page with an unsaved note asks first (MainViewModel.Notes).
+        if (GuardNoteTab(oldValue, newValue)) return;
         // Opening the page checks Claude Code, the mail connector and the terminal (no model call; a few seconds, in the background).
         if (newValue == SettingsTab && oldValue != SettingsTab)
         {
@@ -218,14 +224,17 @@ public sealed partial class MainViewModel
     {
         FileProblems.Clear();
         if (_settings.LoadError is { } settings && File.Exists(SettingsPath))
-            FileProblems.Add(new(_s.Format("fileProblem.settings", settings) + BackupNote(SettingsPath), false));
+            FileProblems.Add(new(_s.Get("fileProblem.settings") + BackupNote(SettingsPath), false, ParserDetail(settings)));
         if (Categories.LoadError is { } rules)
-            FileProblems.Add(new(_s.Format("fileProblem.rules", RulesFileName, rules) + BackupNote(RulesPath), false));
+            FileProblems.Add(new(_s.Format("fileProblem.rules", RulesFileName) + BackupNote(RulesPath), false, ParserDetail(rules)));
         if (_userConfigError is { } user && _svc.ProfileDirectory is { } profile)
-            FileProblems.Add(new(_s.Format("fileProblem.userConfig", user) + BackupNote(AppConfig.PathIn(profile)), true));
+            FileProblems.Add(new(_s.Get("fileProblem.userConfig") + BackupNote(AppConfig.PathIn(profile)), true, ParserDetail(user)));
         OnPropertyChanged(nameof(HasFileProblems));
         RaiseStorage();
     }
+
+    // The parser's message is English whatever the language: it follows the localized sentence instead of sitting inside it.
+    string ParserDetail(string raw) => _s.Format("fileProblem.detail", raw);
 
     string BackupNote(string path) => File.Exists(RulesFile.BackupOf(path)) ? " " + _s.Format("fileProblem.backup", Path.GetFileName(RulesFile.BackupOf(path))) : "";
 

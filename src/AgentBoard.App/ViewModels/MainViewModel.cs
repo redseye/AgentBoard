@@ -28,7 +28,8 @@ public interface IUiHost
 public sealed partial class MainViewModel : ObservableObject
 {
     /// <summary>
-    /// What the view model works with. <paramref name="MissionRunner"/> (the Mission step of the mail fetch) is skipped when null;
+    /// What the view model works with. <paramref name="MissionRunner"/> (the Mission step of the mail fetch, and the detail
+    /// panels' "create Mission folder") is skipped when null;
     /// <paramref name="Folders"/> opens a Mission or working folder; <paramref name="ProfileDirectory"/> is where the per-user
     /// app-config.json lives (the language setting is saved there; null: it cannot be saved). <paramref name="MailCheck"/>
     /// (executable, server) and <paramref name="ClaudeCheck"/> (executable) are the token-free checks; null: never run.
@@ -97,9 +98,11 @@ public sealed partial class MainViewModel : ObservableObject
         LoadMailRules();
         ResetSettingsForm(reloadFile: false);
         Reload();
-        SetStatus(error is not null
+        // An unreadable settings.json is told once: by the file banner (CheckFiles), here only when the banner does not show it.
+        var untold = error is not null && !File.Exists(SettingsPath);
+        SetStatus(untold
             ? _s.Format("settingsLoadFailed", error)
-            : _s.Format("statusLoaded", ActiveRows.Count, PendingRows.Count, DoneRows.Count), error is not null);
+            : _s.Format("statusLoaded", ActiveRows.Count, PendingRows.Count, DoneRows.Count), untold);
         if (error is null) ShowRunningWarnings();
         if (error is null && RulesWarning() is { } warning) SetStatus(warning, true);
     }
@@ -182,6 +185,10 @@ public sealed partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool _canRestore;
     [ObservableProperty] private bool _canRefresh;
 
+    /// <summary>The detail panels' "create Mission folder": the mail gate, one job at a time; the tooltip names what is missing.</summary>
+    [ObservableProperty] private bool _canCreateMission;
+    [ObservableProperty] private string _createMissionTip = "";
+
     // The pages of the navigation rail (SelectedTab stays the single source, as --tab sets it; the indexes are AppOptions.Tabs).
     public const int RecordsTab = 4;
     public bool IsActivePage { get => SelectedTab == 0; set { if (value) SelectedTab = 0; } }
@@ -211,6 +218,7 @@ public sealed partial class MainViewModel : ObservableObject
     public bool HasDone => DoneRows.Count > 0;
     public bool HasActiveSelection => SelectedActive is not null;
     public bool HasPendingSelection => SelectedPending is not null;
+    public bool HasDoneSelection => SelectedDone is not null;
     public string RootPath => _svc.Root;
 
     public bool ShowActiveCommand => ActiveCommand is not null;
@@ -225,7 +233,11 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(HasActiveSelection));
         UpdateButtons();
     }
-    partial void OnSelectedDoneChanged(DoneRow? value) => UpdateButtons();
+    partial void OnSelectedDoneChanged(DoneRow? value)
+    {
+        OnPropertyChanged(nameof(HasDoneSelection));
+        UpdateButtons();
+    }
     partial void OnFolderTextChanged(string? value) => UpdateButtons();
     partial void OnStartToolChanged(ToolChoice? value) => UpdateButtons();
 
@@ -392,8 +404,17 @@ public sealed partial class MainViewModel : ObservableObject
 
     // ------------------------------------------------------------------ board
 
-    /// <summary>Reloads every task from disk, keeping ticks and the selected row of each list.</summary>
+    /// <summary>Reloads every task from disk, keeping ticks, the selected row of each list and an open note editor.</summary>
     public void Reload()
+    {
+        // The board moves the selection itself here: the note editor's leave guard stays out of it.
+        _reloading = true;
+        try { ReloadLists(); }
+        finally { _reloading = false; }
+        SyncNoteEditor();
+    }
+
+    void ReloadLists()
     {
         var all = _svc.Store.LoadAll();
         _running = RunningSessions.Collect(_svc.Providers.All);
@@ -413,7 +434,7 @@ public sealed partial class MainViewModel : ObservableObject
         PendingRows.Clear();
         foreach (var t in BoardRules.Pending(all)) PendingRows.Add(new PendingRow(t, _s, MissionFolders.FolderOf(_svc.Root, t)));
         DoneRows.Clear();
-        foreach (var t in BoardRules.Done(all)) DoneRows.Add(new DoneRow(t, _s));
+        foreach (var t in BoardRules.Done(all)) DoneRows.Add(new DoneRow(t, _s, MissionFolders.FolderOf(_svc.Root, t)));
 
         SelectedActive = ActiveRows.FirstOrDefault(r => r.Id == selActive);
         SelectedPending = PendingRows.FirstOrDefault(r => r.Id == selPending);
@@ -507,6 +528,8 @@ public sealed partial class MainViewModel : ObservableObject
         var mailBlocked = MailBlocker();
         CanMail = !busy && ClaudeInstalled && mailBlocked is null;
         MailTip = mailBlocked ?? _mailTipBase;
+        CanCreateMission = CanMail && _svc.MissionRunner is not null;
+        CreateMissionTip = mailBlocked ?? _s.Get("ui.mission.createTip");
         CanStart = !busy && !locked && hasPending && !string.IsNullOrWhiteSpace(FolderText) && StartTool is not null && _paneShell is not null;
         CanDonePending = !busy && hasPending;
         CanPickFolder = hasPending;
@@ -514,6 +537,7 @@ public sealed partial class MainViewModel : ObservableObject
         CanRefresh = !busy;
         // Not while a save or mail fetch runs: they write task files too.
         CanAddTask = !busy;
+        CanEditNotes = !busy;
     }
 
     void SetStatus(string text, bool isError = false)
@@ -731,7 +755,8 @@ public sealed partial class MainViewModel : ObservableObject
                     : _s.Format("saveSkipped", string.Join(_s.Get("listSeparator"), r.Skipped.Select(k => _s.Format("toolNotRecorded", ToolName(k.Tool), _s.Reason(k.Reason)))));
                 if (r.Warnings.Count > 0) skipped += _s.Format("saveWarnings", WarningText(r.Warnings.Select(w => (w.Tool, w.Reason))));
                 if (r.SummaryFailure is not null) return (_s.Format("saveSummaryFailed", _s.Reason(r.SummaryFailure)) + skipped, true);
-                return (_s.Count("saveDone", r.Tasks.Count) + skipped, r.Warnings.Count > 0);
+                var kept = r.KeptManual > 0 ? _s.Count("saveKeptManual", r.KeptManual) : "";
+                return (_s.Count("saveDone", r.Tasks.Count) + kept + skipped, r.Warnings.Count > 0);
             });
     }
 
@@ -739,14 +764,7 @@ public sealed partial class MainViewModel : ObservableObject
     async Task FetchMail()
     {
         if (_job is not null || !ClaudeInstalled) return;
-        // The switch, the query and a fresh connector check first (a check that cannot run does not block).
-        if (MailBlocker() is { } blocked) { SetStatus(blocked, true); return; }
-        if (_svc.MailCheck is not null && MailReadiness.IsStale(Mail.Status, DateTime.Now))
-        {
-            SetStatus(_s.Get("setup.mail.checking"));
-            await Mail.CheckAsync();
-            if (MailBlocker() is { } now) { SetStatus(now, true); return; }
-        }
+        if (!await MailReadyAsync()) return;
         var progress = JobProgress<MailFetcher.Progress>(p =>
         {
             if (p.Found is int n) SetStatus(_s.Count("mailFound", n));
@@ -773,6 +791,53 @@ public sealed partial class MainViewModel : ObservableObject
                 if (r.TicketTimeout) text += _s.Get("ticketPatternTimeout");
                 return (text, failures.Count > 0 || r.TicketTimeout);
             });
+    }
+
+    /// <summary>
+    /// The gate of a job that reads Gmail (mail, a Mission folder): the switch, the query and a fresh connector check first
+    /// (a check that cannot run does not block). False: the status line says what is missing.
+    /// </summary>
+    async Task<bool> MailReadyAsync()
+    {
+        if (MailBlocker() is { } blocked) { SetStatus(blocked, true); return false; }
+        if (_svc.MailCheck is not null && MailReadiness.IsStale(Mail.Status, DateTime.Now))
+        {
+            SetStatus(_s.Get("setup.mail.checking"));
+            await Mail.CheckAsync();
+            if (MailBlocker() is { } now) { SetStatus(now, true); return false; }
+        }
+        return true;
+    }
+
+    /// <summary>
+    /// The Mission folder of one mail task that has none (or whose folder is gone), in any state: one headless call through
+    /// the Mission builder, behind the mail gate. Only the task's site, mission and timestamp change; a failure leaves nothing.
+    /// </summary>
+    [RelayCommand]
+    async Task CreateMission(MissionView? mission)
+    {
+        if (_job is not null || !ClaudeInstalled || mission is not { CanCreate: true } || _svc.MissionRunner is not { } runner) return;
+        if (!await MailReadyAsync()) return;
+        var task = _svc.Store.Load(mission.TaskId);
+        if (task?.Mail is not { ThreadId.Length: > 0 }) { SetStatus(_s.Format("missionCreateFailed", _s.Reason("unknown-task")), true); return; }
+        var title = BoardRules.OneLine(BoardRules.TitleOf(task) ?? _s.Get("untitled"));
+        var progress = JobProgress<string>(SetStatusText);
+        var step = _s.Format("missionCreating", title);
+        var exe = ClaudeExecutable;
+        await RunJob(_s.Get("missionRunning"), "missionCreateFailed", ct =>
+        {
+            progress.Report(step);
+            return new MissionBuilder(runner).BuildAsync(_svc.Store, task, _svc.Prompts, exe, DateTime.Now, ct);
+        }, outcome =>
+        {
+            if (outcome.Mission is null) return (_s.Format("missionCreateFailed", _s.Reason(outcome.Failure)), true);
+            var text = _s.Count("missionCreated", outcome.Saved, title, outcome.Mission);
+            if (outcome.NotSaved > 0) text += _s.Count("missionNotSaved", outcome.NotSaved);
+            // A running session was started without --add-dir for this folder: it can read it only when told where it is.
+            if (ActiveRows.FirstOrDefault(r => r.Id == task.Id) is { State: RunState.Running })
+                text += _s.Format("missionRunningSession", Path.Combine(_svc.Root, outcome.Mission));
+            return (text, false);
+        });
     }
 
     void ShowStep(string step) => SetStatus(_s.Find("step." + step) ?? _s.Format("stepOther", step));
@@ -849,6 +914,7 @@ public sealed partial class MainViewModel : ObservableObject
     {
         if (task is null) { SetStatus(_s.Get("needSelection")); return; }
         var title = BoardRules.TitleOf(task) ?? _s.Get("untitled");
+        if (!await MayLeaveNoteAsync(task.Id)) return;
         if (Host is null || !await Host.ConfirmAsync(_s.Format("confirmDone", title), _s.Get("confirmCaption"))) return;
         try { _svc.Store.SetStatus(task.Id, PmStatus.Done); }
         catch (Exception ex) { SetStatus(_s.Format("error", ex.Message), true); return; }
@@ -864,6 +930,7 @@ public sealed partial class MainViewModel : ObservableObject
         var title = BoardRules.TitleOf(task) ?? _s.Get("untitled");
         var status = BoardRules.RestoreStatus(task);
         var target = _s.Get("statusName." + status);
+        if (!await MayLeaveNoteAsync(task.Id)) return;
         if (Host is null || !await Host.ConfirmAsync(_s.Format("confirmRestore", title, target), _s.Get("confirmCaption"))) return;
         try { _svc.Store.SetStatus(task.Id, status); }
         catch (Exception ex) { SetStatus(_s.Format("error", ex.Message), true); return; }

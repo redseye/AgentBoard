@@ -4,7 +4,7 @@ Sender: finance@example.com
 Date: 2026-11-22
 Gmail thread ID: 19a41b7c9e0d2f68
 Site: BATCH_INI
-Prepared: 2026-11-22 08:48 (by AgentBoard while fetching mail; the task spec was written by Claude from the mail, the original mail and the attachments are kept as they were)
+Prepared: 2026-11-22 08:48 (prepared automatically by AgentBoard; the task spec was written by Claude from the mail, the original mail and the attachments are kept as they were)
 
 ==================== Task spec ====================
 

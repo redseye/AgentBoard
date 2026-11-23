@@ -28,7 +28,7 @@
 | `tasks\<編號>.brief.md` | 「開工」為新開的工作階段寫的任務說明。 |
 | `records\claude-sessions_<yyyyMMdd_HHmm>.json` | 一份收工紀錄：當時開著的工作階段，以及它們的標題和最後的提問。 |
 | `records\claude-sessions_<yyyyMMdd_HHmm>.notes.json` | 那份紀錄的摘要：每個工作階段的主題、做到哪、下一步。摘要失敗時沒有這個檔案。 |
-| `Mission\<站台>\PRO<n>\` | 收信時為一封任務信建立的資料夾：`INFO.TXT`（標頭、任務規格、原始信件內容）和附件。 |
+| `Mission\<站台>\PRO<n>\` | 一筆來自信件的任務的 Mission 資料夾，由收信或詳細面板的「建立 Mission 資料夾」建立：`INFO.TXT`（標頭、任務規格、原始信件內容）和附件。任務檔會記下它的路徑。新資料夾的編號接在該站台現有最大的 `PRO<n>` 之後，所以可能沿用一個已不存在的資料夾的編號；既有的資料夾絕不會被覆寫或重複使用。 |
 | `TASK_SPEC_TEMPLATE.md` | 選用：您自己的 Mission 任務規格範本。沒有時使用程式附的範本。 |
 | `categories.json.bak` | 類別檔在程式上次儲存前的版本（或 `repo-config.json.bak`），只保留一份。`settings.json` 和 `app-config.json` 不做備份。 |
 | `資料夾說明.txt` | 說明這些檔案的簡短指南（以英文設定時為 `ABOUT-THIS-FOLDER.txt`）。初次設定只會把它寫進新的或空的資料夾；刪掉也沒關係。 |
@@ -70,7 +70,7 @@
 | `tools.<id>.executable` | 字串 | `""`（自動尋找） | 取代自動尋找的執行檔路徑。不能含 `;` `"` `'` `` ` `` `\|` `&` `<` `>` 或換行。 | `"C:\\Tools\\claude.exe"` |
 | `tools.<id>.extraArgs` | 字串 | `""` | 開啟與開工時加上的參數（背景的 Claude 呼叫不會加）。只能有英數字、空白和 `_ = - . / : \`。 | `"--model opus"` |
 | `shell` | 字串 | `"auto"` | 執行工作階段窗格的 PowerShell：`auto`（有 PowerShell 7 就用它，否則 Windows PowerShell）、`pwsh` 或 `powershell`。其他值視為 `auto`。 | `"pwsh"` |
-| `mail` | 物件 | — | 收信。 | 見下 |
+| `mail` | 物件 | — | 收信。「建立 Mission 資料夾」的條件相同：開關開啟、有搜尋條件、連接器可用。 | 見下 |
 | `mail.enabled` | 布林 | 有 `mail.query` 時為開啟 | 收信開關。沒有這個欄位時，只要有搜尋條件就視為開啟（加入開關之前的檔案）。「設定」只在您切換開關時寫入它；初次設定的「收信」步驟會寫成 `true` 或 `false`。 | `true` |
 | `mail.query` | 字串 | `""` | 不含日期的 Gmail 搜尋條件；換行會變成空白。程式會自動加上 `newer_than:<天數>d`。空白時永遠不收信。 | `"from:example.com"` |
 | `mail.days` | 整數 | `14` | 往回搜尋幾天，1 到 365；其他值視為 14。 | `30` |

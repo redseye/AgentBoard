@@ -269,6 +269,10 @@
   <Style Selector="Border.mission > StackPanel > Grid > ctl|Icon">
     <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
   </Style>
+  <!-- .mission.create: no folder yet, so no file list under the line (even padding) -->
+  <Style Selector="Border.mission.create">
+    <Setter Property="Padding" Value="12,10"/>
+  </Style>
   <Style Selector="Border.codeBlock">
     <Setter Property="Background" Value="{DynamicResource CodeBackgroundBrush}"/>
     <Setter Property="BorderBrush" Value="{DynamicResource BorderBrush}"/>

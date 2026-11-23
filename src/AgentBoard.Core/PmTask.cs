@@ -24,6 +24,9 @@ public static class PmStatus
     public static bool Is(PmTask task, string status) => string.Equals(task.Status, status, StringComparison.OrdinalIgnoreCase);
 }
 
+/// <summary>The two task fields the day-end summary writes and the user may also write by hand.</summary>
+public enum NoteField { Progress, Next }
+
 /// <summary>
 /// One task file (Root\tasks\&lt;id&gt;.json). It wraps the parsed JSON object, so fields this code does not know about
 /// (cwdCandidates, anything added to the format later) and the property order survive a load/save round trip.
@@ -71,6 +74,33 @@ public sealed class PmTask(JsonObject json)
 
     /// <summary>A task the user added by hand (source "manual") rather than one from a mail or a session.</summary>
     public bool IsManual => string.Equals(Source, ManualTasks.Source, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>"progressManual" / "nextManual": the user wrote that field by hand, so a day-end record leaves it alone (absent = false).</summary>
+    public bool ProgressManual { get => PmJson.IsTrue(Json["progressManual"]); set => SetFlag("progressManual", value); }
+    public bool NextManual { get => PmJson.IsTrue(Json["nextManual"]); set => SetFlag("nextManual", value); }
+
+    public string NoteOf(NoteField field) => field == NoteField.Progress ? Progress : Next;
+
+    public bool IsNoteManual(NoteField field) => field == NoteField.Progress ? ProgressManual : NextManual;
+
+    public void SetNote(NoteField field, string text)
+    {
+        if (field == NoteField.Progress) Progress = text;
+        else Next = text;
+    }
+
+    public void SetNoteManual(NoteField field, bool manual)
+    {
+        if (field == NoteField.Progress) ProgressManual = manual;
+        else NextManual = manual;
+    }
+
+    // A cleared flag is removed, so a task never edited by hand keeps its usual shape.
+    void SetFlag(string name, bool value)
+    {
+        if (value) Json[name] = true;
+        else Json.Remove(name);
+    }
 
     /// <summary>The mail the task came from, or null.</summary>
     public MailInfo? Mail

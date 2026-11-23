@@ -6,6 +6,13 @@
              xmlns:l="using:AgentBoard.App"
              x:Class="AgentBoard.App.Views.SettingsView"
              x:DataType="vm:MainViewModel">
+  <UserControl.Styles>
+    <!-- A card inside the Starting work terminal card is a sunken box, as nested blocks are elsewhere. -->
+    <Style Selector="Border.card.terminal Border.card">
+      <Setter Property="Background" Value="{DynamicResource SurfaceSunkenBrush}"/>
+      <Setter Property="CornerRadius" Value="{DynamicResource RadiusMedium}"/>
+    </Style>
+  </UserControl.Styles>
   <!-- The settings page: one Save for every section; unsaved changes show next to it and leaving the page asks. -->
   <Grid Margin="{DynamicResource PagePadding}" RowDefinitions="Auto,Auto,*">
     <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,12">
@@ -170,12 +177,15 @@
               <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr ui.settings.defaultToolHint}"/>
             </StackPanel>
           </Border>
-          <!-- The terminal check and the PowerShell that runs the panes (the setup wizard's terminal step uses the same control) -->
-          <StackPanel Spacing="8">
-            <TextBlock Text="{l:Tr setup.steps.terminal}" FontSize="15" FontWeight="SemiBold"/>
-            <views:TerminalStatusView DataContext="{Binding Terminal}"/>
-            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr ui.settings.shellHint}"/>
-          </StackPanel>
+          <!-- The terminal check and the PowerShell that runs the panes, in a card like its neighbours (the setup wizard's
+               terminal step uses the same control; its own check card shows sunken in here) -->
+          <Border Classes="card terminal" Padding="{DynamicResource CardPadding}">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{l:Tr setup.steps.terminal}" FontSize="15" FontWeight="SemiBold"/>
+              <views:TerminalStatusView DataContext="{Binding Terminal}"/>
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr ui.settings.shellHint}"/>
+            </StackPanel>
+          </Border>
         </StackPanel>
 
         <!-- ======================= Tools ======================= -->

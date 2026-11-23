@@ -26,8 +26,8 @@ records\
     The day-end records: which sessions were open, with their progress and next steps.
 
 Mission\
-    The folders that fetching mail makes for task mail: the mail, its attachments and a
-    task spec.
+    The folders of task mail, made when mail is fetched or with the
+    "Create Mission folder" button: the mail, its attachments and a task spec.
 
 TASK_SPEC_TEMPLATE.md (only if you add one)
     Your own template for the task spec in Mission folders. Without it the app uses the

@@ -4,7 +4,7 @@ Sender: support@example.com
 Date: 2026-11-21
 Gmail thread ID: 19a3f0c2d4e5b6a1
 Site: WEB_ACM
-Prepared: 2026-11-21 10:05 (by AgentBoard while fetching mail; the task spec was written by Claude from the mail, the original mail and the attachments are kept as they were)
+Prepared: 2026-11-21 10:05 (prepared automatically by AgentBoard; the task spec was written by Claude from the mail, the original mail and the attachments are kept as they were)
 
 ==================== Task spec ====================
 

@@ -48,6 +48,12 @@
   "saveFailed": "收工記錄失敗：{0}",
   "saveSkipped": "；未記錄的工具：{0}",
   "saveWarnings": "；讀取問題：{0}",
+  "saveKeptManual": "；{0} 筆任務保留了您手動寫的內容",
+  "noteSaved": "已儲存「{0}」的{1}",
+  "noteCleared": "已清除「{0}」的{1}",
+  "noteReleased": "「{0}」的{1}改回自動：下次收工記錄會用摘要更新",
+  "noteSaveFailed": "沒有儲存：{0}",
+  "noteUnsaved": "「{0}」的{1}有還沒儲存的變更。要放棄這些變更嗎？選「否」繼續編輯，可以按「儲存」或 Ctrl+Enter。",
   "toolWarning": "{0}：{1}",
   "mailRunning": "正在收信…",
   "mailDone": "收信完成：新增 {0} 筆任務，已放進「待開工」",
@@ -61,6 +67,12 @@
   "missionFailure": "{0}（{1}）",
   "missionOpenFailed": "無法開啟資料夾：{0}",
   "missionOpenUnsupported": "這個作業系統還不支援開啟資料夾",
+  "missionRunning": "正在建立 Mission 資料夾…",
+  "missionCreating": "正在建立「{0}」的 Mission 資料夾（一次 Claude 呼叫，約需半分鐘到一分鐘）…",
+  "missionCreated": "已建立「{1}」的 Mission 資料夾：{2}（附件 {0} 個）",
+  "missionNotSaved": "；{0} 個附件沒有存下來，原因寫在 INFO.TXT",
+  "missionRunningSession": "。執行中的工作階段開啟時還沒有這個資料夾的存取權，要它讀取的話，請把路徑告訴它：{0}",
+  "missionCreateFailed": "建立 Mission 資料夾失敗：{0}",
   "startOpenedMission": "已開啟「{0}」的工作階段，等您下指令；任務說明在 {1}，Mission 資料夾在 {2}",
   "startOpenedFoundMission": "已開啟「{0}」並接上新的工作階段，等您下指令；任務說明在 {1}，Mission 資料夾在 {2}",
   "mailAttached": "，併入既有任務 {0} 筆",
@@ -96,10 +108,11 @@
     }
   },
   "fileProblem": {
-    "settings": "資料資料夾裡的 settings.json 無法讀取（{0}）。程式暫時用預設選項繼續執行，不會覆寫這個檔案。請修正或刪除它，再重新啟動程式。",
-    "rules": "資料資料夾裡的類別檔 {0} 無法讀取（{1}）。程式暫時在沒有類別的情況下繼續執行（收到的信都歸為 OTHER），不會覆寫這個檔案。請修正或刪除它，再重新啟動程式。",
-    "userConfig": "個人設定檔 app-config.json 無法讀取（{0}）。程式暫時使用預設的介面語言，不會覆寫這個檔案。請修正或刪除它，再重新啟動程式。",
-    "backup": "旁邊有一份它的備份：{0}。"
+    "settings": "資料資料夾裡的 settings.json 無法讀取。程式暫時用預設選項繼續執行，不會覆寫這個檔案。請修正或刪除它，再重新啟動程式。",
+    "rules": "資料資料夾裡的類別檔 {0} 無法讀取。程式暫時在沒有類別的情況下繼續執行（收到的信都歸為 OTHER），不會覆寫這個檔案。請修正或刪除它，再重新啟動程式。",
+    "userConfig": "個人設定檔 app-config.json 無法讀取。程式暫時使用預設的介面語言，不會覆寫這個檔案。請修正或刪除它，再重新啟動程式。",
+    "backup": "旁邊有一份它的備份：{0}。",
+    "detail": "詳細：{0}"
   },
   "fileRefused": {
     "settings": "選項沒有儲存：程式啟動時無法讀取 settings.json，而程式絕不覆寫這種檔案。請修正或刪除它，再重新啟動程式。",
@@ -131,12 +144,14 @@
     "badSize": "--size 的格式像 900x600",
     "selfTestNeedsDryRun": "--self-test 只能和 --dry-run 一起使用",
     "dialogNeedsScreenshot": "--dialog 只用在截圖（需要 --screenshot）",
+    "badEdit": "--edit 只能是 progress 或 next",
+    "editNeedsScreenshot": "--edit 只用在截圖（需要 --screenshot）",
     "unknown": "不認得的參數 {0}"
   },
   "claudeMissing": "未偵測到 Claude Code（{0}）：收工記錄與收信都要用它，因此停用",
   "settingsSaved": "設定已儲存（{0}）",
   "settingsSaveFailed": "設定儲存失敗：{0}",
-  "settingsLoadFailed": "settings.json 無法讀取，暫用預設值：{0}",
+  "settingsLoadFailed": "settings.json 無法讀取，暫用預設值。詳細：{0}",
   "settingsInvalid": "設定未儲存：{0} 的欄位含有不允許的字元",
   "noExe": "沒有找到執行檔",
   "overrideOk": "使用指定的執行檔：{0}",
@@ -261,7 +276,7 @@
       "settings": "設定"
     },
     "banner": {
-      "dryRun": "試跑模式：「開啟所選」與「開工」只會顯示將執行的指令，不會開啟任何視窗。其他動作（標為完成、恢復、新增任務、收信、收工記錄、儲存設定）仍會真的執行並寫入資料。"
+      "dryRun": "試跑模式：「開啟所選」與「開工」只會顯示將執行的指令，不會開啟任何視窗。其他動作（標為完成、恢復、新增任務、收信、建立 Mission 資料夾、收工記錄、儲存設定）仍會真的執行並寫入資料。"
     },
     "active": {
       "title": "進行中",
@@ -286,7 +301,21 @@
     "mission": {
       "title": "Mission 資料夾",
       "openTip": "在檔案總管開啟這個資料夾",
-      "open": "開啟資料夾"
+      "open": "開啟資料夾",
+      "none": "尚未建立",
+      "missing": "記錄的資料夾已不存在：{0}",
+      "create": "建立 Mission 資料夾",
+      "createTip": "從這封信建立 Mission 資料夾（INFO.TXT 和附件）：會呼叫一次 Claude，約需半分鐘到一分鐘"
+    },
+    "note": {
+      "editTip": "手動編輯「{0}」",
+      "manual": "手動",
+      "manualTip": "這是您手動寫的：收工記錄不會覆寫它，摘要照樣記在「收工紀錄」",
+      "useSummary": "改回自動",
+      "useSummaryTip": "下次收工記錄時改用摘要的內容；目前的文字先保留",
+      "save": "儲存",
+      "keys": "Ctrl+Enter 儲存，Esc 取消",
+      "placeholder": "留空會清除這一欄"
     },
     "pending": {
       "title": "待開工",
@@ -311,6 +340,8 @@
       "restoreTip": "有工作階段的回到進行中，沒有的回到待開工",
       "restore": "恢復",
       "colDoneAt": "完成時間",
+      "doneAtPrefix": "完成於 ",
+      "detailHint": "在上方選一筆任務，這裡會顯示它的 Mission 資料夾、做到哪和下一步。",
       "emptyTitle": "還沒有已完成的任務",
       "emptyText": "在「進行中」或「待開工」選一筆任務按「標為完成」，就會移到這裡。"
     },
