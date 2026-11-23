@@ -1,0 +1,14 @@
+{
+  "_comment": "Example of settings.json in the data folder: how the app behaves (starting work, the tools, the PowerShell for sessions, fetching mail, ticket numbers). Settings in the app edits it, so you rarely need this file; your categories and folders go in categories.json, not here. Fields the app does not know are kept when it saves.",
+  "mail": {
+    "_comment": "enabled: the mail switch. query: a Gmail search without the date part (empty: mail is not fetched). days: how many days back (1 to 365). server: the name of the Gmail MCP connector. sender: how the prompts name who the mail comes from (optional).",
+    "enabled": true,
+    "query": "from:example.com",
+    "days": 14,
+    "server": "claude.ai Gmail",
+    "sender": "example.com"
+  },
+  "ticketPattern": "(?<![A-Za-z0-9])TK-[0-9]{5}(?![0-9])",
+  "ticketExample": "TK-12345",
+  "autoStartBrief": false
+}

@@ -1,0 +1,65 @@
+# Build output
+bin/
+obj/
+publish/
+*.binlog
+TestResults/
+
+# User data: a data folder kept next to the sources must never be committed
+/tasks/
+/records/
+/Mission/
+/settings.json
+/settings.json*.bak
+/categories.json
+/categories.json*.bak
+/repo-config.json
+/repo-config.json*.bak
+/app-config.json
+/TASK_SPEC_TEMPLATE.md
+/ABOUT-THIS-FOLDER.txt
+/資料夾說明.txt
+*.brief.md
+*.lnk
+
+# The same data in a data folder copied anywhere below the root. Whole tasks/ and records/ folders are not ignored
+# (Windows matches without case, so a source folder named Tasks or Records would vanish); their files are, by name.
+**/Mission/*/
+**/tasks/*.json
+claude-sessions_*
+*.notes.json
+app-config.json
+settings.json*.bak
+categories.json*.bak
+repo-config.json*.bak
+ABOUT-THIS-FOLDER.txt
+資料夾說明.txt
+# The rules and settings files hold category descriptions and local paths; ignore them at any depth too.
+repo-config.json
+categories.json
+settings.json
+# ... except the invented demo data folder.
+!/demo/data/Mission/*/
+!/demo/data/tasks/*.json
+!/demo/data/records/claude-sessions_*
+!/demo/data/records/*.notes.json
+!/demo/data/categories.json
+!/demo/data/settings.json
+
+# Local assets that are not part of the product
+/icon-previews/
+
+# Editors and tools
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.swp
+*.DotSettings.user
+.codegraph/
+
+# OS noise
+Thumbs.db
+Desktop.ini
+.DS_Store

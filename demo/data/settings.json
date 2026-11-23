@@ -1,0 +1,21 @@
+{
+  "_about": "Demo data for AgentBoard: invented options. Open this folder with --root demo\\data --dry-run.",
+  "defaultTool": "claude",
+  "autoStartBrief": false,
+  "tools": {
+    "claude": { "enabled": true, "executable": "", "extraArgs": "" },
+    "codex": { "enabled": true, "executable": "", "extraArgs": "" },
+    "antigravity": { "enabled": false, "executable": "", "extraArgs": "" },
+    "opencode": { "enabled": false, "executable": "", "extraArgs": "" }
+  },
+  "shell": "auto",
+  "mail": {
+    "enabled": true,
+    "query": "from:example.com",
+    "days": 14,
+    "server": "claude.ai Gmail",
+    "sender": "example.com"
+  },
+  "ticketPattern": "(?<![A-Za-z0-9])TK-[0-9]{5}(?![0-9])",
+  "ticketExample": "TK-12345"
+}

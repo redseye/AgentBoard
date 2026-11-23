@@ -1,0 +1,37 @@
+{
+  "_comment": "Example of categories.json, your map of your work: the categories with their descriptions, the brands and their aliases, and which folders belong to which category. Fetching mail sorts mail with it and Start suggests folders from it. Settings > Categories in the app edits it, so you rarely need this file; options go in settings.json, not here. A category is a top-level object with repos, brandMapping or description; OTHER is always there and is never listed. Every field is optional: without the file there is only OTHER. The paths are folders of your own computer.",
+  "categoryOrder": ["WEB", "ADMIN", "BATCH"],
+  "brandAlias": {
+    "_comment": "Names the mail classifier may answer, mapped to a brand code.",
+    "Acme Corp": "ACM",
+    "Globex Inc": "GLX"
+  },
+  "brands": [
+    { "code": "ACM", "name": "Acme", "aliases": ["Acme Corp"], "description": "the consumer web shop" },
+    { "code": "GLX", "name": "Globex", "aliases": ["Globex Inc"], "description": "" },
+    { "code": "INI", "name": "Initech", "aliases": [], "description": "" }
+  ],
+  "WEB": {
+    "description": "the public website: pages, sign-up, the shop and everything customers see",
+    "repos": {
+      "ROOT": "C:\\Work\\web",
+      "ACM": "C:\\Work\\web\\acme",
+      "GLX": "C:\\Work\\web\\globex"
+    },
+    "brandMapping": {
+      "ACM": ["ROOT", "ACM"],
+      "GLX": ["ROOT", "GLX"],
+      "*": ["ROOT"]
+    }
+  },
+  "ADMIN": {
+    "description": "the back office that staff use",
+    "repos": { "default": "C:\\Work\\admin" },
+    "brandMapping": { "*": ["default"] }
+  },
+  "BATCH": {
+    "description": "scheduled jobs, imports and reports; only when the mail names a job or a report",
+    "repos": { "default": "C:\\Work\\batch" },
+    "brandMapping": { "*": ["default"] }
+  }
+}

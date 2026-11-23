@@ -1,0 +1,22 @@
+{
+  "sessions": [
+    {
+      "sessionId": "7c1e4a2b-5d3f-4e8a-9b61-2f0c8d4e7a15",
+      "topic": "Checkout: discounted totals are rounded twice",
+      "progress": "Found the cause: the discount is rounded per line and again on the order total. Added a failing unit test that reproduces the 0.01 difference.",
+      "next": "Round only once, on the order total, then run the checkout test suite and compare three sample orders from the ticket."
+    },
+    {
+      "sessionId": "9f40c3d8-61ab-4e72-b5d9-0e8a7c1f2b36",
+      "topic": "Admin: the audit log page takes 20 seconds to load",
+      "progress": "The page loads every entry and filters in memory. A paged query with an index on the date column brings it under one second on a copy of the data.",
+      "next": "Add the index in a migration, keep the current filters working with the paged query, and ask the IT desk to try it on staging."
+    },
+    {
+      "sessionId": "5e2b8c71-0f4a-4d39-8c26-b17e9a3d5f02",
+      "topic": "Nightly invoice export: move to the new job runner",
+      "progress": "The export job runs under the new job runner on the test server; the output file is byte-for-byte the same as the old one for last week's data.",
+      "next": "Add the retry and alert settings, then schedule it next to the old job for one night to compare both files."
+    }
+  ]
+}

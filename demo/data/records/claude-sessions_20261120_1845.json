@@ -1,0 +1,55 @@
+{
+  "recordedAt": "2026-11-20 18:45",
+  "sessions": [
+    {
+      "name": "checkout-rounding",
+      "cwd": "C:\\Work\\web\\acme",
+      "sessionId": "7c1e4a2b-5d3f-4e8a-9b61-2f0c8d4e7a15",
+      "status": "idle",
+      "startedAt": "2026-11-19 14:30",
+      "lastActivity": "2026-11-20 18:41",
+      "title": "Checkout total off by 0.01",
+      "firstPrompt": "TK-10412: orders with a percentage discount code show a total 0.01 higher than the sum of the lines.",
+      "lastPrompts": [
+        "Write a failing test with the three orders from the ticket.",
+        "Keep the per-line display rounding, but compute the total from the unrounded amounts."
+      ],
+      "lastAssistant": "The test fails as expected for all three orders. I will change Order.Total next.",
+      "transcript": "",
+      "tool": "claude"
+    },
+    {
+      "name": "audit-log-speed",
+      "cwd": "C:\\Work\\admin",
+      "sessionId": "9f40c3d8-61ab-4e72-b5d9-0e8a7c1f2b36",
+      "status": "idle",
+      "startedAt": "2026-11-20 09:10",
+      "lastActivity": "2026-11-20 15:20",
+      "title": "Audit log page is slow",
+      "firstPrompt": "TK-10377: the audit log page takes about 20 seconds to open. Find out why.",
+      "lastPrompts": [
+        "Try a paged query with an index on the date column on the copy of the data.",
+        "Write the migration for the new index and a rollback for it."
+      ],
+      "lastAssistant": "With the index and paging the page opens in 0.6 seconds on the copy. The migration is drafted.",
+      "transcript": "",
+      "tool": "claude"
+    },
+    {
+      "name": "",
+      "cwd": "C:\\Work\\batch",
+      "sessionId": "5e2b8c71-0f4a-4d39-8c26-b17e9a3d5f02",
+      "status": "",
+      "startedAt": "2026-11-19 15:40",
+      "lastActivity": "2026-11-20 16:05",
+      "title": "",
+      "firstPrompt": "Move the nightly invoice export to the new job runner without changing its output.",
+      "lastPrompts": [
+        "Compare the old and the new export for 2026-11-16 and list any difference."
+      ],
+      "lastAssistant": "No differences: both files have the same 1,284 lines and the same checksum.",
+      "transcript": "",
+      "tool": "codex"
+    }
+  ]
+}

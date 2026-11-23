@@ -1,0 +1,894 @@
+using System.Collections.ObjectModel;
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using AgentBoard.Core;
+using AgentBoard.Core.Platform;
+using AgentBoard.Core.Providers;
+
+namespace AgentBoard.App.ViewModels;
+
+/// <summary>What the view model needs from the window: confirmation prompts, the folder picker and the add-task dialog.</summary>
+public interface IUiHost
+{
+    Task<bool> ConfirmAsync(string message, string caption);
+    Task<string?> PickFolderAsync(string title, string? startFolder);
+
+    /// <summary>Shows the add-task dialog; the id of the task it created, or null when it was cancelled.</summary>
+    Task<string?> ShowAddTaskAsync(AddTaskViewModel dialog);
+
+    /// <summary>Shows the setup wizard; its outcome, or null when it was cancelled (a host without one cancels).</summary>
+    Task<SetupOutcome?> ShowSetupAsync(SetupViewModel dialog) => Task.FromResult<SetupOutcome?>(null);
+}
+
+/// <summary>
+/// The task board: three task lists, the settings tab, the buttons and their enabled state, and the long
+/// operations, which run off the UI thread one at a time.
+/// </summary>
+public sealed partial class MainViewModel : ObservableObject
+{
+    /// <summary>
+    /// What the view model works with. <paramref name="MissionRunner"/> (the Mission step of the mail fetch) is skipped when null;
+    /// <paramref name="Folders"/> opens a Mission or working folder; <paramref name="ProfileDirectory"/> is where the per-user
+    /// app-config.json lives (the language setting is saved there; null: it cannot be saved). <paramref name="MailCheck"/>
+    /// (executable, server) and <paramref name="ClaudeCheck"/> (executable) are the token-free checks; null: never run.
+    /// </summary>
+    public sealed record Services(string Root, bool DryRun, TaskStore Store, ProviderRegistry Providers, ITerminalLauncher Terminal,
+        IHeadlessRunner Runner, PromptFiles Prompts, IHeadlessTranscriptRunner? MissionRunner = null, IFolderOpener? Folders = null,
+        string? ProfileDirectory = null, Func<string, bool>? ShellExists = null,
+        Func<string, string, CancellationToken, Task<ConnectorStatus>>? MailCheck = null,
+        Func<string, CancellationToken, Task<ClaudeCheck>>? ClaudeCheck = null)
+    {
+        /// <summary>The real services; prompts and templates come from Prompts\&lt;language&gt; next to the exe.</summary>
+        public static Services Create(string root, bool dryRun, string exeDirectory, string language = UiLanguage.Chinese, string? profileDirectory = null) => new(
+            root, dryRun, new TaskStore(root),
+            ProviderRegistry.CreateDefault(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), PlatformServices.CreateProcessIdentity(),
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)),
+            // In a dry run the launcher only describes the command; nothing is ever started.
+            PlatformServices.CreateTerminalLauncher(dryRun),
+            new HeadlessClaudeRunner(),
+            new PromptFiles(PromptDirectory(exeDirectory, language)),
+            new HeadlessTranscriptRunner(),
+            PlatformServices.CreateFolderOpener(),
+            profileDirectory,
+            null,
+            // The token-free checks: claude --version, auth status and mcp get (no window, no model call).
+            (exe, server, ct) => new ConnectorChecker(new ProcessCommandRunner()).CheckAsync(exe, server, DateTime.Now, ct),
+            (exe, ct) => new ClaudeSignInChecker(new ProcessCommandRunner()).CheckAsync(exe, ct));
+
+        /// <summary>Prompts\zh-TW or Prompts\en: the language of everything the models write and of the files made from templates.</summary>
+        public static string PromptDirectory(string exeDirectory, string language) =>
+            Path.Combine(exeDirectory, "Prompts", UiLanguage.Supported.Contains(language) ? language : UiLanguage.Chinese);
+    }
+
+    const int LaunchLockSeconds = 10;
+    const int RunningCheckSeconds = 5;
+
+    readonly Services _svc;
+    readonly Strings _s;
+    AppSettings _settings = AppSettings.CreateDefault();
+    List<ToolDetection> _detections = [];
+    RunningSessions _running = RunningSessions.Empty;
+    CancellationTokenSource? _cts;
+    Task? _job;
+    DateTime _lockUntil = DateTime.MinValue;
+    DateTime _nextRunningCheck = DateTime.Now.AddSeconds(RunningCheckSeconds);
+    bool _checkingRunning;
+    string _lastWarningKey = "";
+    const int FindSessionSeconds = 60;
+
+    public MainViewModel(Services services, Strings strings)
+    {
+        _svc = services;
+        _s = strings;
+        // The parts the setup wizard shares; the checks use the Claude Code executable of the saved settings.
+        Terminal = new TerminalStatusViewModel(_s, ShellOnPath, UpdateDirty) { Rechecked = RefreshPaneShell };
+        Mail = new MailFormViewModel(_s, _svc.MailCheck is { } mailCheck ? (server, ct) => mailCheck(ClaudeExecutable, server, ct) : null, UpdateDirty)
+        {
+            ShowAdvanced = true,
+            StatusChanged = UpdateButtons,
+        };
+        Ticket = new TicketFormViewModel(_s, UpdateDirty);
+        ClaudeStatus = new ClaudeStatusViewModel(_s, _svc.ClaudeCheck is { } claudeCheck ? ct => claudeCheck(ClaudeExecutable, ct) : null);
+        var (settings, error) = AppSettings.Load(_svc.Root);
+        _settings = settings;
+        LoadLanguage();
+        LoadTools();
+        LoadMailRules();
+        ResetSettingsForm(reloadFile: false);
+        Reload();
+        SetStatus(error is not null
+            ? _s.Format("settingsLoadFailed", error)
+            : _s.Format("statusLoaded", ActiveRows.Count, PendingRows.Count, DoneRows.Count), error is not null);
+        if (error is null) ShowRunningWarnings();
+        if (error is null && RulesWarning() is { } warning) SetStatus(warning, true);
+    }
+
+    /// <summary>The mail button's tooltip and the empty To-start page: they name the configured query, or say it is not set up.</summary>
+    [ObservableProperty] private string _mailTip = "";
+    [ObservableProperty] private string _pendingEmptyText = "";
+
+    RootRules _rules = RootRules.Neutral;
+
+    void LoadMailRules()
+    {
+        _rules = RootRules.Load(_svc.Root);
+        var mail = _rules.Mail;
+        MailTip = mail.IsConfigured ? _s.Format("ui.rail.mailTip", mail.Query, mail.Days) : _s.Get("ui.rail.mailTipOff");
+        PendingEmptyText = mail.IsConfigured ? _s.Format("ui.pending.emptyText", mail.Query) : _s.Get("ui.pending.emptyTextNoMail");
+        _mailTipBase = MailTip;
+        UpdateButtons();
+    }
+
+    string _mailTipBase = "";
+
+    /// <summary>What is wrong with the mail and ticket settings (an unusable ticket pattern or server name), or null.</summary>
+    string? RulesWarning() =>
+        _rules.Tickets.Error is { } why ? _s.Format("ticketPatternInvalid", why)
+        : _rules.Mail.IsConfigured && _rules.Tools is null ? _s.Format("mailServerInvalid", _rules.Mail.Server)
+        : null;
+
+    public IUiHost? Host { get; set; }
+    public Strings Strings => _s;
+    public bool DryRun => _svc.DryRun;
+    public string WindowTitle => _s.Get(_svc.DryRun ? "titleDryRun" : "title");
+    public bool IsBusy => _job is not null;
+
+    /// <summary>Raised on the UI thread after a long operation finished and the status line shows its result.</summary>
+    public event EventHandler? JobFinished;
+
+    public ObservableCollection<ActiveRow> ActiveRows { get; } = [];
+    public ObservableCollection<PendingRow> PendingRows { get; } = [];
+    public ObservableCollection<DoneRow> DoneRows { get; } = [];
+    public ObservableCollection<ToolRow> ToolRows { get; } = [];
+    public ObservableCollection<string> FolderChoices { get; } = [];
+    public ObservableCollection<ToolChoice> StartTools { get; } = [];
+    public ObservableCollection<ToolChoice> DefaultToolChoices { get; } = [];
+    public ObservableCollection<RecordRow> Records { get; } = [];
+
+    [ObservableProperty] private ActiveRow? _selectedActive;
+    [ObservableProperty] private RecordRow? _selectedRecord;
+    [ObservableProperty] private string _recordsSubtitle = "";
+    [ObservableProperty] private bool _canAddTask;
+    /// <summary>The settings page's switch for handing a started session its brief (saved with the other settings).</summary>
+    [ObservableProperty] private bool _autoStartBrief;
+    [ObservableProperty] private PendingRow? _selectedPending;
+    [ObservableProperty] private DoneRow? _selectedDone;
+    [ObservableProperty] private int _selectedTab;
+    [ObservableProperty] private int _activeCount;
+    [ObservableProperty] private int _pendingCount;
+    [ObservableProperty] private int _doneCount;
+    [ObservableProperty] private string _activeSubtitle = "";
+    [ObservableProperty] private string _pendingSubtitle = "";
+    [ObservableProperty] private string _doneSubtitle = "";
+    [ObservableProperty] private string _statusText = " ";
+    [ObservableProperty] private bool _statusIsError;
+    [ObservableProperty] private bool _layoutGrid = true;
+    [ObservableProperty] private bool _layoutTabs;
+    [ObservableProperty] private string? _activeCommand;
+    [ObservableProperty] private string? _pendingCommand;
+    [ObservableProperty] private string? _folderText;
+    [ObservableProperty] private ToolChoice? _startTool;
+    [ObservableProperty] private ToolChoice? _defaultTool;
+    [ObservableProperty] private string? _claudeMissingText;
+    [ObservableProperty] private bool _canOpen;
+    [ObservableProperty] private bool _canSelectAll;
+    [ObservableProperty] private bool _canDoneActive;
+    [ObservableProperty] private bool _canSave;
+    [ObservableProperty] private bool _canMail;
+    [ObservableProperty] private bool _canStart;
+    [ObservableProperty] private bool _canDonePending;
+    [ObservableProperty] private bool _canPickFolder;
+    [ObservableProperty] private bool _canRestore;
+    [ObservableProperty] private bool _canRefresh;
+
+    // The pages of the navigation rail (SelectedTab stays the single source, as --tab sets it; the indexes are AppOptions.Tabs).
+    public const int RecordsTab = 4;
+    public bool IsActivePage { get => SelectedTab == 0; set { if (value) SelectedTab = 0; } }
+    public bool IsPendingPage { get => SelectedTab == 1; set { if (value) SelectedTab = 1; } }
+    public bool IsDonePage { get => SelectedTab == 2; set { if (value) SelectedTab = 2; } }
+    public bool IsSettingsPage { get => SelectedTab == 3; set { if (value) SelectedTab = 3; } }
+    public bool IsRecordsPage { get => SelectedTab == RecordsTab; set { if (value) SelectedTab = RecordsTab; } }
+
+    partial void OnSelectedTabChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsActivePage));
+        OnPropertyChanged(nameof(IsPendingPage));
+        OnPropertyChanged(nameof(IsDonePage));
+        OnPropertyChanged(nameof(IsSettingsPage));
+        OnPropertyChanged(nameof(IsRecordsPage));
+        // The records are read from disk whenever their page is opened (a save may have added one meanwhile).
+        if (value == RecordsTab) LoadRecords();
+    }
+
+    public bool HasRecords => Records.Count > 0;
+    public bool HasRecordSelection => SelectedRecord is not null;
+
+    partial void OnSelectedRecordChanged(RecordRow? value) => OnPropertyChanged(nameof(HasRecordSelection));
+
+    public bool HasActive => ActiveRows.Count > 0;
+    public bool HasPending => PendingRows.Count > 0;
+    public bool HasDone => DoneRows.Count > 0;
+    public bool HasActiveSelection => SelectedActive is not null;
+    public bool HasPendingSelection => SelectedPending is not null;
+    public string RootPath => _svc.Root;
+
+    public bool ShowActiveCommand => ActiveCommand is not null;
+    public bool ShowPendingCommand => PendingCommand is not null;
+    public bool ClaudeMissing => ClaudeMissingText is not null;
+
+    partial void OnActiveCommandChanged(string? value) => OnPropertyChanged(nameof(ShowActiveCommand));
+    partial void OnPendingCommandChanged(string? value) => OnPropertyChanged(nameof(ShowPendingCommand));
+    partial void OnClaudeMissingTextChanged(string? value) => OnPropertyChanged(nameof(ClaudeMissing));
+    partial void OnSelectedActiveChanged(ActiveRow? value)
+    {
+        OnPropertyChanged(nameof(HasActiveSelection));
+        UpdateButtons();
+    }
+    partial void OnSelectedDoneChanged(DoneRow? value) => UpdateButtons();
+    partial void OnFolderTextChanged(string? value) => UpdateButtons();
+    partial void OnStartToolChanged(ToolChoice? value) => UpdateButtons();
+
+    partial void OnSelectedPendingChanged(PendingRow? value)
+    {
+        FolderChoices.Clear();
+        if (value is not null) foreach (var f in BoardRules.FolderChoices(value.Task)) FolderChoices.Add(f);
+        FolderText = value?.Task.Cwd ?? "";
+        OnPropertyChanged(nameof(HasPendingSelection));
+        UpdateButtons();
+    }
+
+    // ------------------------------------------------------------------ tools and settings
+
+    IAgentProvider Claude => _svc.Providers.Get(ToolIds.Claude)!;
+
+    ToolDetection DetectionOf(string tool) => _detections.First(d => string.Equals(d.Tool, tool, StringComparison.OrdinalIgnoreCase));
+
+    bool ClaudeInstalled => DetectionOf(ToolIds.Claude).Detected;
+
+    /// <summary>The executable for headless Claude: the override path, else "claude" from PATH.</summary>
+    string ClaudeExecutable => _settings.For(ToolIds.Claude).ExecutableOverride ?? ClaudeProvider.DefaultExecutable;
+
+    string ToolName(string tool) => _svc.Providers.Get(tool)?.DisplayName ?? tool;
+
+    void LoadTools()
+    {
+        _detections = _svc.Providers.All.Select(p => p.Detect(_settings.For(p.Id).ExecutableOverride)).ToList();
+        ToolRows.Clear();
+        foreach (var p in _svc.Providers.All) ToolRows.Add(new ToolRow(p, DetectionOf(p.Id), _settings.For(p.Id), _s, OnToolRowChanged));
+        ClaudeMissingText = ClaudeInstalled ? null : _s.Format("claudeMissing", DetectionOf(ToolIds.Claude).ProfilePath);
+
+        StartTools.Clear();
+        foreach (var d in _detections.Where(_settings.IsUsable)) StartTools.Add(new ToolChoice(d.Tool, ToolName(d.Tool)));
+        var effective = _settings.EffectiveDefault(_detections);
+        StartTool = StartTools.FirstOrDefault(t => t.Id == effective);
+        RebuildDefaultChoices(effective);
+        AutoStartBrief = _settings.AutoStartBrief;
+    }
+
+    void OnToolRowChanged()
+    {
+        RebuildDefaultChoices(DefaultTool?.Id ?? _settings.DefaultTool);
+        UpdateDirty();
+    }
+
+    partial void OnAutoStartBriefChanged(bool value) => UpdateDirty();
+    partial void OnDefaultToolChanged(ToolChoice? value) => UpdateDirty();
+    partial void OnSelectedLanguageChanged(Choice? value) => UpdateDirty();
+
+    /// <summary>The default-tool choices are the tools ticked on the settings tab (not yet saved).</summary>
+    void RebuildDefaultChoices(string? keep)
+    {
+        DefaultToolChoices.Clear();
+        foreach (var row in ToolRows.Where(r => r.Enabled)) DefaultToolChoices.Add(new ToolChoice(row.Id, row.DisplayName));
+        DefaultTool = DefaultToolChoices.FirstOrDefault(t => string.Equals(t.Id, keep, StringComparison.OrdinalIgnoreCase)) ?? DefaultToolChoices.FirstOrDefault();
+    }
+
+    [RelayCommand]
+    void SaveSettings()
+    {
+        // Both values end up in the Terminal command line: refuse the whole save while any of them is invalid
+        // (each card already shows its error next to the field).
+        var invalid = ToolRows.Where(r => !r.IsValid).Select(r => r.DisplayName).ToList();
+        if (invalid.Count > 0)
+        {
+            SetStatus(_s.Format("settingsInvalid", string.Join(_s.Get("listSeparator"), invalid)), true);
+            return;
+        }
+        if (SettingsFormProblem() is { } problem)
+        {
+            SetStatus(problem, true);
+            return;
+        }
+        // A file that could not be read when the app started is never overwritten: its part is refused, the others still save.
+        var refused = new List<string>();
+        var guide = Guide;
+        if (_settings.LoadError is not null && File.Exists(AppSettings.PathIn(_svc.Root))) refused.Add(_s.Get("fileRefused.settings"));
+        else
+        {
+            ApplySettingsForm();
+            foreach (var row in ToolRows)
+            {
+                var ts = _settings.For(row.Id);
+                ts.Enabled = row.Enabled && row.Detected;
+                ts.Executable = (row.Executable ?? "").Trim();
+                ts.ExtraArguments = (row.ExtraArguments ?? "").Trim();
+            }
+            if (DefaultTool is not null) _settings.DefaultTool = DefaultTool.Id;
+            _settings.AutoStartBrief = AutoStartBrief;
+            try { _settings.Save(_svc.Root, ConfigFiles.SettingsAbout(_s, guide)); }
+            catch (Exception ex) { SetStatus(_s.Format("settingsSaveFailed", PmJson.ShortReason(ex)), true); return; }
+        }
+        // The rules file only when the categories section changed (one rolling backup next to it).
+        if (Categories.IsDirty)
+        {
+            if (Categories.LoadError is not null) refused.Add(_s.Format("fileRefused.rules", RulesFileName));
+            else
+            {
+                try { Categories.Save(_svc.Root, ConfigFiles.RulesAbout(_s, guide)); }
+                catch (Exception ex) { SetStatus(_s.Format("ui.settings.cat.saveFailed", RulesFileName, PmJson.ShortReason(ex)), true); return; }
+            }
+        }
+        LoadTools();
+        LoadMailRules();
+        Reload();
+        var saved = _s.Format("settingsSaved", AppSettings.PathIn(_svc.Root));
+        // The language lives in the per-user app-config.json, which is written only when the choice changed.
+        var language = SelectedLanguage?.Value ?? _savedLanguage;
+        if (language != _savedLanguage && _svc.ProfileDirectory is { } profile)
+        {
+            var (config, error) = AppConfig.Load(profile);
+            if (error is not null) refused.Add(_s.Get("fileRefused.language"));
+            else
+            {
+                try
+                {
+                    config.Language = language;
+                    config.Save(profile, ConfigFiles.UserConfigAbout(_s, guide));
+                    _savedLanguage = language;
+                    saved += _s.Get("listSeparator") + _s.Format("languageSaved", SelectedLanguage!.Label);
+                }
+                catch (Exception ex) { SetStatus(_s.Format("languageSaveFailed", PmJson.ShortReason(ex)), true); return; }
+            }
+        }
+        if (refused.Count > 0)
+        {
+            // The refused part stays on the page as unsaved; everything else was written.
+            CheckFiles();
+            SetStatus(string.Join(" ", refused) + " " + _s.Get("fileRefused.restSaved"), true);
+            return;
+        }
+        ResetSettingsForm(reloadFile: false);
+        SetStatus(saved);
+    }
+
+    // ------------------------------------------------------------------ language
+
+    string _savedLanguage = UiLanguage.System;
+
+    /// <summary>System / Traditional Chinese / English; each language is named in its own language.</summary>
+    public ObservableCollection<Choice> LanguageChoices { get; } = [];
+
+    [ObservableProperty] private Choice? _selectedLanguage;
+
+    /// <summary>The saved language setting (read only; nothing is written until the user saves a change).</summary>
+    void LoadLanguage()
+    {
+        _savedLanguage = UiLanguage.System;
+        _userConfigError = null;
+        if (_svc.ProfileDirectory is { } profile)
+        {
+            var (config, error) = AppConfig.Load(profile);
+            (_savedLanguage, _userConfigError) = (config.Language, error);
+        }
+        LanguageChoices.Clear();
+        LanguageChoices.Add(new Choice(UiLanguage.System, _s.Get("language.system")));
+        foreach (var l in UiLanguage.Supported) LanguageChoices.Add(new Choice(l, _s.Get("language." + l)));
+        SelectedLanguage = LanguageChoices.FirstOrDefault(c => c.Value == _savedLanguage) ?? LanguageChoices[0];
+    }
+
+    IReadOnlyList<IAgentProvider> EnabledProviders() =>
+        _svc.Providers.All.Where(p => _settings.IsUsable(DetectionOf(p.Id))).ToList();
+
+    // ------------------------------------------------------------------ board
+
+    /// <summary>Reloads every task from disk, keeping ticks and the selected row of each list.</summary>
+    public void Reload()
+    {
+        var all = _svc.Store.LoadAll();
+        _running = RunningSessions.Collect(_svc.Providers.All);
+        var ticked = ActiveRows.Where(r => r.IsChecked).Select(r => r.Id).ToHashSet(StringComparer.Ordinal);
+        var selActive = SelectedActive?.Id;
+        var selPending = SelectedPending?.Id;
+        var selDone = SelectedDone?.Id;
+
+        ActiveRows.Clear();
+        foreach (var t in BoardRules.Active(all))
+        {
+            var row = new ActiveRow(t, ToolName(t.Session?.Tool ?? ToolIds.Claude), _s, UpdateButtons, MissionFolders.FolderOf(_svc.Root, t));
+            row.SetState(BoardRules.StateOf(t, _running, _svc.Providers), _s);
+            if (row.CanTick && ticked.Contains(row.Id)) row.IsChecked = true;
+            ActiveRows.Add(row);
+        }
+        PendingRows.Clear();
+        foreach (var t in BoardRules.Pending(all)) PendingRows.Add(new PendingRow(t, _s, MissionFolders.FolderOf(_svc.Root, t)));
+        DoneRows.Clear();
+        foreach (var t in BoardRules.Done(all)) DoneRows.Add(new DoneRow(t, _s));
+
+        SelectedActive = ActiveRows.FirstOrDefault(r => r.Id == selActive);
+        SelectedPending = PendingRows.FirstOrDefault(r => r.Id == selPending);
+        SelectedDone = DoneRows.FirstOrDefault(r => r.Id == selDone);
+        UpdateCounts();
+        UpdateButtons();
+    }
+
+    /// <summary>
+    /// Re-reads Root\records (read-only), newest first. The record named by <paramref name="select"/> is selected,
+    /// else the one selected before, else the newest.
+    /// </summary>
+    public void LoadRecords(string? select = null)
+    {
+        var keep = select ?? SelectedRecord?.Path;
+        Records.Clear();
+        foreach (var r in ShutdownRecords.LoadAll(_svc.Root)) Records.Add(new RecordRow(r, ToolName, _s));
+        SelectedRecord = Records.FirstOrDefault(r => string.Equals(r.Path, keep, StringComparison.OrdinalIgnoreCase)) ?? Records.FirstOrDefault();
+        RecordsSubtitle = _s.Count("recordsSubtitle", Records.Count);
+        OnPropertyChanged(nameof(HasRecords));
+    }
+
+    /// <summary>Read problems of the running check (e.g. agy's database) go to the status line once, not on every tick.</summary>
+    void ShowRunningWarnings()
+    {
+        var key = string.Join("|", _running.Warnings.Select(w => w.Tool + w.Warning));
+        if (key == _lastWarningKey) return;
+        _lastWarningKey = key;
+        if (key.Length > 0) SetStatus(WarningText(_running.Warnings), true);
+    }
+
+    string WarningText(IEnumerable<(string Tool, string Warning)> warnings) =>
+        string.Join(_s.Get("listSeparator"), warnings.Select(w => _s.Format("toolWarning", ToolName(w.Tool), _s.Reason(w.Warning))));
+
+    /// <summary>Selects a row by task id on one of the lists (on the records page: a record by file name, with or without .json); false when there is none.</summary>
+    public bool SelectById(string tab, string id)
+    {
+        switch (tab)
+        {
+            case "records":
+                var record = Records.FirstOrDefault(r => string.Equals(r.FileName, id, StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(Path.GetFileNameWithoutExtension(r.FileName), id, StringComparison.OrdinalIgnoreCase));
+                if (record is not null) SelectedRecord = record;
+                return record is not null;
+            case "pending": SelectedPending = PendingRows.FirstOrDefault(r => r.Id == id); return SelectedPending is not null;
+            case "done": SelectedDone = DoneRows.FirstOrDefault(r => r.Id == id); return SelectedDone is not null;
+            default: SelectedActive = ActiveRows.FirstOrDefault(r => r.Id == id); return SelectedActive is not null;
+        }
+    }
+
+    /// <summary>Called every second by the window: ends the launch lock and checks the running state every 5 s.</summary>
+    public async Task TickAsync()
+    {
+        // Typing in a tool card does not notify the page: compare once a second as well.
+        if (IsSettingsPage) UpdateDirty();
+        if (_lockUntil != DateTime.MinValue && DateTime.Now >= _lockUntil)
+        {
+            _lockUntil = DateTime.MinValue;
+            UpdateButtons();
+        }
+        if (DateTime.Now < _nextRunningCheck || _checkingRunning) return;
+        _nextRunningCheck = DateTime.Now.AddSeconds(RunningCheckSeconds);
+        _checkingRunning = true;
+        try
+        {
+            // Cheap periodic check: only the running / not-running state of the active rows; ticks and selection kept.
+            var running = await Task.Run(() => RunningSessions.Collect(_svc.Providers.All));
+            var changed = running.Key != _running.Key;
+            _running = running;
+            if (changed)
+            {
+                foreach (var row in ActiveRows) row.SetState(BoardRules.StateOf(row.Task, _running, _svc.Providers), _s);
+                UpdateCounts();
+                UpdateButtons();
+            }
+            if (_job is null) ShowRunningWarnings();
+        }
+        catch (Exception ex) { SetStatus(_s.Format("error", ex.Message), true); }
+        finally { _checkingRunning = false; }
+    }
+
+    public void UpdateButtons()
+    {
+        var busy = _job is not null;
+        var locked = DateTime.Now < _lockUntil;
+        var hasPending = SelectedPending is not null;
+        CanOpen = !busy && !locked && ActiveRows.Any(r => r.IsChecked) && _paneShell is not null;
+        CanSelectAll = ActiveRows.Any(r => r.CanTick && r.State == RunState.Closed);
+        CanDoneActive = !busy && SelectedActive is not null;
+        CanSave = !busy && ClaudeInstalled;
+        var mailBlocked = MailBlocker();
+        CanMail = !busy && ClaudeInstalled && mailBlocked is null;
+        MailTip = mailBlocked ?? _mailTipBase;
+        CanStart = !busy && !locked && hasPending && !string.IsNullOrWhiteSpace(FolderText) && StartTool is not null && _paneShell is not null;
+        CanDonePending = !busy && hasPending;
+        CanPickFolder = hasPending;
+        CanRestore = !busy && SelectedDone is not null;
+        CanRefresh = !busy;
+        // Not while a save or mail fetch runs: they write task files too.
+        CanAddTask = !busy;
+    }
+
+    void SetStatus(string text, bool isError = false)
+    {
+        StatusText = text;
+        StatusIsError = isError;
+    }
+
+    /// <summary>Navigation badges, page subtitles and the empty states.</summary>
+    void UpdateCounts()
+    {
+        ActiveCount = ActiveRows.Count;
+        PendingCount = PendingRows.Count;
+        DoneCount = DoneRows.Count;
+        ActiveSubtitle = _s.Count("activeSubtitle", ActiveCount, ActiveRows.Count(r => r.State == RunState.Running));
+        PendingSubtitle = _s.Count("pendingSubtitle", PendingCount);
+        DoneSubtitle = _s.Count("doneSubtitle", DoneCount);
+        OnPropertyChanged(nameof(HasActive));
+        OnPropertyChanged(nameof(HasPending));
+        OnPropertyChanged(nameof(HasDone));
+    }
+
+    // ------------------------------------------------------------------ long operations
+
+    /// <summary>
+    /// Runs one operation off the UI thread; afterwards the board is reloaded and the status line shows the result
+    /// (Complete-ChildScript). Only one runs at a time; <see cref="CancelJob"/> stops it and kills its child process.
+    /// </summary>
+    /// <summary>
+    /// Progress for a job's status line. On the UI thread's context reports are posted in order, before the job's
+    /// final status. Without a context (tests, a headless host) Progress&lt;T&gt; would queue each report on the thread pool,
+    /// where a late one could overwrite the final status: there the report runs at once on the reporting thread instead.
+    /// </summary>
+    static IProgress<T> JobProgress<T>(Action<T> handler) =>
+        SynchronizationContext.Current is null ? new ImmediateProgress<T>(handler) : new Progress<T>(handler);
+
+    sealed class ImmediateProgress<T>(Action<T> handler) : IProgress<T>
+    {
+        public void Report(T value) => handler(value);
+    }
+
+    async Task RunJob<T>(string startText, string failKey, Func<CancellationToken, Task<T>> work, Func<T, (string Text, bool IsError)> finish)
+    {
+        if (_job is not null) return;
+        var cts = new CancellationTokenSource();
+        _cts = cts;
+        var job = Task.Run(() => work(cts.Token));
+        _job = job;
+        OnPropertyChanged(nameof(IsBusy));
+        SetStatus(startText);
+        UpdateButtons();
+        (string Text, bool IsError) result;
+        try
+        {
+            var value = await job;
+            Reload();
+            result = finish(value);
+        }
+        catch (OperationCanceledException)
+        {
+            result = (_s.Get("cancelled"), true);
+        }
+        catch (Exception ex)
+        {
+            try { Reload(); } catch (Exception) { }
+            result = (_s.Format(failKey, PmJson.ShortReason(ex)), true);
+        }
+        finally
+        {
+            _job = null;
+            _cts = null;
+            cts.Dispose();
+            OnPropertyChanged(nameof(IsBusy));
+        }
+        SetStatus(result.Text, result.IsError);
+        UpdateButtons();
+        JobFinished?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>
+    /// The window wants to close. True: close now. While a save or mail fetch runs: cancel it (which kills the headless
+    /// Claude child and its tree) and call <paramref name="closeAgain"/> once it has wound down, instead of orphaning it.
+    /// </summary>
+    public bool RequestClose(Action closeAgain)
+    {
+        if (_job is null) return true;
+        if (!_closeRequested)
+        {
+            _closeRequested = true;
+            JobFinished += (_, _) => closeAgain();
+            CancelJob();
+        }
+        return false;
+    }
+
+    bool _closeRequested;
+
+    /// <summary>Cancels the running operation; a headless Claude child is killed (with its tree) synchronously.</summary>
+    public void CancelJob()
+    {
+        try { _cts?.Cancel(); }
+        catch (ObjectDisposedException) { }
+        SetStatus(_s.Get("closingWait"));
+    }
+
+    bool CanLaunch => _job is null && DateTime.Now >= _lockUntil;
+
+    /// <summary>Locks the launching buttons for 10 s, so a double click can never launch twice.</summary>
+    void LockLaunch()
+    {
+        _lockUntil = DateTime.Now.AddSeconds(LaunchLockSeconds);
+        UpdateButtons();
+    }
+
+    [RelayCommand]
+    void SelectAllClosed()
+    {
+        // Only rows known to be closed: a session whose tool cannot tell may be open already.
+        foreach (var row in ActiveRows) if (row.CanTick && row.State == RunState.Closed) row.IsChecked = true;
+        UpdateButtons();
+    }
+
+    [RelayCommand]
+    Task OpenSelected()
+    {
+        if (!CanLaunch) return Task.CompletedTask;
+        var ids = ActiveRows.Where(r => r.IsChecked && r.CanTick).Select(r => r.Id).ToList();
+        if (ids.Count == 0) { SetStatus(_s.Get("openNothingTicked")); return Task.CompletedTask; }
+        LockLaunch();
+        var layout = LayoutTabs ? PaneLayout.Tabs : PaneLayout.Grid;
+        var settings = _settings;
+        return RunJob(_s.Get("openRunning"), "openFailed", _ =>
+        {
+            var plan = RestorePlanner.Plan(_svc.Store, ids, layout, _svc.Providers, settings, RunningSessions.Collect(_svc.Providers.All), _svc.Terminal, _paneShell);
+            if (plan.Open.Count > 0 && plan.Error is null && !_svc.DryRun) _svc.Terminal.Launch(plan.Panes, plan.Layout);
+            return Task.FromResult(plan);
+        }, OpenResult);
+    }
+
+    (string, bool) OpenResult(RestorePlan plan)
+    {
+        if (plan.Error is not null) return (_s.Format("openFailed", _s.Reason(plan.Error)), true);
+        if (_svc.DryRun && plan.Command is not null) ActiveCommand = plan.Command;
+        var opened = plan.Open.Count;
+        var reasons = plan.Lines.Where(l => l.Kind != "OPEN").Select(l => _s.Reason(l.Kind == "UNKNOWN" ? "unknown" : l.Detail)).ToList();
+        var text = opened == 0 ? _s.Get("openNothing") : _svc.DryRun ? _s.Format("openDryRun", opened) : _s.Format("openDone", opened);
+        if (reasons.Count > 0) text += _s.Format("openSkipped", reasons.Count, string.Join(_s.Get("listSeparator"), reasons.Distinct()));
+        return (text, false);
+    }
+
+    [RelayCommand]
+    Task Start()
+    {
+        if (!CanLaunch) return Task.CompletedTask;
+        var row = SelectedPending;
+        if (row is null) { SetStatus(_s.Get("startNeedTask")); return Task.CompletedTask; }
+        var cwd = (FolderText ?? "").Trim();
+        if (cwd.Length == 0) { SetStatus(_s.Get("startNeedFolder")); return Task.CompletedTask; }
+        var provider = StartTool is { } choice ? _svc.Providers.Get(choice.Id) : null;
+        LockLaunch();
+        var title = BoardRules.TitleOf(row.Task) ?? _s.Get("untitled");
+        var settings = _settings;
+        var waiting = JobProgress<string>(SetStatusText);
+        var waitingText = _s.Format("startWaiting", FindSessionSeconds);
+        return RunJob(_s.Get("startRunning"), "startFailed", async ct =>
+        {
+            // A task added by hand gets the brief without the mail lines; the command line is the same either way.
+            var template = File.ReadAllText(_svc.Prompts.BriefFor(row.Task), System.Text.Encoding.UTF8);
+            var plan = StartTaskPlanner.Plan(_svc.Store, row.Id, cwd, provider, settings, template, _svc.Terminal, shell: _paneShell);
+            StartTaskPlanner.Outcome? outcome = null;
+            if (plan.Error is null && !_svc.DryRun)
+            {
+                // Tools that cannot take a preset id are polled for the new session after launch (about a minute).
+                if (!provider!.Capabilities.PresetSessionId) ((IProgress<string>)waiting).Report(waitingText);
+                outcome = await StartTaskPlanner.ExecuteAsync(plan, _svc.Store, _svc.Terminal, provider,
+                    TimeSpan.FromSeconds(FindSessionSeconds), TimeSpan.FromSeconds(3), ct);
+            }
+            return (plan, outcome);
+        }, r =>
+        {
+            var (plan, outcome) = r;
+            if (plan.Error is not null) return (_s.Format("startFailed", _s.Reason(plan.Error)), true);
+            if (_svc.DryRun)
+            {
+                PendingCommand = plan.Command;
+                return (_s.Format(plan.AutoStart ? "startDryRun" : "startDryRunWait", plan.Cwd), false);
+            }
+            if (outcome?.SessionId is null) return (_s.Format("startNotFound", ToolName(plan.Tool), FindSessionSeconds), true);
+            var preset = provider!.Capabilities.PresetSessionId;
+            // Without the brief as first prompt the session waits: say where the brief (and the Mission folder) is.
+            var brief = Path.Combine("tasks", Path.GetFileName(plan.BriefPath));
+            if (!plan.AutoStart && plan.MissionDir is not null)
+                return (_s.Format(preset ? "startOpenedMission" : "startOpenedFoundMission", title, brief, Path.GetRelativePath(_svc.Root, plan.MissionDir)), false);
+            if (!plan.AutoStart) return (_s.Format(preset ? "startOpened" : "startOpenedFound", title, brief), false);
+            return (_s.Format(preset ? "startDone" : "startFound", title), false);
+        });
+    }
+
+    void SetStatusText(string text) => SetStatus(text);
+
+    [RelayCommand]
+    Task Save()
+    {
+        if (_job is not null || !ClaudeInstalled) return Task.CompletedTask;
+        var steps = JobProgress<string>(ShowStep);
+        var providers = EnabledProviders();
+        var exe = ClaudeExecutable;
+        return RunJob(_s.Get("saveRunning"), "saveFailed",
+            ct => new SavePipeline(_svc.Runner).RunAsync(_svc.Root, providers, _svc.Prompts, exe, steps, ct),
+            r =>
+            {
+                // The new record is the one the records page shows (selected, on top) when it is opened next.
+                LoadRecords(r.RecordPath);
+                var skipped = r.Skipped.Count == 0 ? ""
+                    : _s.Format("saveSkipped", string.Join(_s.Get("listSeparator"), r.Skipped.Select(k => _s.Format("toolNotRecorded", ToolName(k.Tool), _s.Reason(k.Reason)))));
+                if (r.Warnings.Count > 0) skipped += _s.Format("saveWarnings", WarningText(r.Warnings.Select(w => (w.Tool, w.Reason))));
+                if (r.SummaryFailure is not null) return (_s.Format("saveSummaryFailed", _s.Reason(r.SummaryFailure)) + skipped, true);
+                return (_s.Count("saveDone", r.Tasks.Count) + skipped, r.Warnings.Count > 0);
+            });
+    }
+
+    [RelayCommand]
+    async Task FetchMail()
+    {
+        if (_job is not null || !ClaudeInstalled) return;
+        // The switch, the query and a fresh connector check first (a check that cannot run does not block).
+        if (MailBlocker() is { } blocked) { SetStatus(blocked, true); return; }
+        if (_svc.MailCheck is not null && MailReadiness.IsStale(Mail.Status, DateTime.Now))
+        {
+            SetStatus(_s.Get("setup.mail.checking"));
+            await Mail.CheckAsync();
+            if (MailBlocker() is { } now) { SetStatus(now, true); return; }
+        }
+        var progress = JobProgress<MailFetcher.Progress>(p =>
+        {
+            if (p.Found is int n) SetStatus(_s.Count("mailFound", n));
+            else if (p.Step == MailFetcher.StepMission) SetStatus(_s.Format("step.mission", p.Index, p.Total, p.Label));
+            else ShowStep(p.Step);
+        });
+        var exe = ClaudeExecutable;
+        await RunJob(_s.Get("mailRunning"), "mailFailed",
+            ct => new MailFetcher(_svc.Runner, _svc.MissionRunner).RunAsync(_svc.Root, _svc.Prompts, exe, progress, ct),
+            r =>
+            {
+                LoadMailRules();
+                if (r.NotRun == MailFetcher.NotSetUp) return (_s.Get("mailNotSetUp"), true);
+                if (r.NotRun == MailFetcher.BadServer) return (_s.Format("mailServerInvalid", _rules.Mail.Server), true);
+                if (r.SearchFailed) return (_s.Format("mailFailed", _s.Reason(r.FailReason)), true);
+                var text = r.Created > 0 ? _s.Count("mailDone", r.Created) : _s.Get("mailNone");
+                var attached = r.Lines.Count(l => l.Action == "attached");
+                if (attached > 0) text += _s.Format("mailAttached", attached);
+                if (r.ClassifyFailure is not null) text += _s.Format("mailClassifyFailed", _s.Reason(r.ClassifyFailure));
+                if (r.MissionsCreated > 0) text += _s.Format("mailMissions", r.MissionsCreated);
+                var failures = r.MissionFailures ?? [];
+                if (failures.Count > 0)
+                    text += _s.Format("mailMissionFailed", string.Join(_s.Get("listSeparator"), failures.Select(f => _s.Format("missionFailure", f.TaskId, _s.Reason(f.Reason)))));
+                if (r.TicketTimeout) text += _s.Get("ticketPatternTimeout");
+                return (text, failures.Count > 0 || r.TicketTimeout);
+            });
+    }
+
+    void ShowStep(string step) => SetStatus(_s.Find("step." + step) ?? _s.Format("stepOther", step));
+
+    // ------------------------------------------------------------------ quick actions
+
+    [RelayCommand]
+    void Refresh()
+    {
+        LoadMailRules();
+        Reload();
+        LoadRecords();
+        SetStatus(_s.Format("statusRefreshed", DateTime.Now.ToString("HH:mm:ss", CultureInfo.InvariantCulture)));
+    }
+
+    /// <summary>Opens a task's Mission folder in the file manager; only a folder under Root\Mission is ever opened.</summary>
+    [RelayCommand]
+    void OpenMissionFolder(string? folder)
+    {
+        if (string.IsNullOrEmpty(folder)) return;
+        var opener = _svc.Folders;
+        if (opener is not { IsSupported: true }) { SetStatus(_s.Get("missionOpenUnsupported"), true); return; }
+        try
+        {
+            var full = Path.GetFullPath(folder);
+            var missionRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(MissionFolders.MissionRoot(_svc.Root))) + Path.DirectorySeparatorChar;
+            if (!full.StartsWith(missionRoot, StringComparison.OrdinalIgnoreCase)) throw new UnauthorizedAccessException(full);
+            opener.Open(full);
+        }
+        catch (Exception ex) { SetStatus(_s.Format("missionOpenFailed", PmJson.ShortReason(ex)), true); }
+    }
+
+    /// <summary>Opens an active task's working folder in the file manager: an existing directory only, never a file.</summary>
+    [RelayCommand]
+    void OpenWorkFolder(ActiveRow? row)
+    {
+        if (row is null) return;
+        var opener = _svc.Folders;
+        if (opener is not { IsSupported: true }) { SetStatus(_s.Get("missionOpenUnsupported"), true); return; }
+        // Checked again on the click: the folder may have gone since the list was loaded.
+        if (IFolderOpener.ExistingDirectory(row.Cwd) is not { } full) { SetStatus(ActiveRow.FolderRefusal(row.Cwd, _s), true); return; }
+        try { opener.Open(full); }
+        catch (Exception ex) { SetStatus(_s.Format("missionOpenFailed", PmJson.ShortReason(ex)), true); }
+    }
+
+    /// <summary>The add-task dialog's view model, on this root's store and rules file.</summary>
+    public AddTaskViewModel CreateAddTaskDialog()
+    {
+        var rules = RootRules.Load(_svc.Root);
+        return new(_svc.Store, rules.Config, _s, ticketExample: rules.TicketExample);
+    }
+
+    /// <summary>Add task: the dialog writes the new pending task; then the pending page is shown with it selected.</summary>
+    [RelayCommand]
+    async Task AddTask()
+    {
+        if (_job is not null || Host is null) return;
+        var dialog = CreateAddTaskDialog();
+        var id = await Host.ShowAddTaskAsync(dialog);
+        if (id is null) return;
+        Reload();
+        SelectedTab = 1;
+        SelectById("pending", id);
+        SetStatus(_s.Format("addTaskDone", dialog.CreatedTitle, id));
+    }
+
+    [RelayCommand]
+    Task MarkDoneActive() => MarkDone(SelectedActive?.Task);
+
+    [RelayCommand]
+    Task MarkDonePending() => MarkDone(SelectedPending?.Task);
+
+    async Task MarkDone(PmTask? task)
+    {
+        if (task is null) { SetStatus(_s.Get("needSelection")); return; }
+        var title = BoardRules.TitleOf(task) ?? _s.Get("untitled");
+        if (Host is null || !await Host.ConfirmAsync(_s.Format("confirmDone", title), _s.Get("confirmCaption"))) return;
+        try { _svc.Store.SetStatus(task.Id, PmStatus.Done); }
+        catch (Exception ex) { SetStatus(_s.Format("error", ex.Message), true); return; }
+        Reload();
+        SetStatus(_s.Format("doneOk", title));
+    }
+
+    [RelayCommand]
+    async Task Restore()
+    {
+        var task = SelectedDone?.Task;
+        if (task is null) { SetStatus(_s.Get("needSelection")); return; }
+        var title = BoardRules.TitleOf(task) ?? _s.Get("untitled");
+        var status = BoardRules.RestoreStatus(task);
+        var target = _s.Get("statusName." + status);
+        if (Host is null || !await Host.ConfirmAsync(_s.Format("confirmRestore", title, target), _s.Get("confirmCaption"))) return;
+        try { _svc.Store.SetStatus(task.Id, status); }
+        catch (Exception ex) { SetStatus(_s.Format("error", ex.Message), true); return; }
+        Reload();
+        SetStatus(_s.Format("restoreOk", title, target));
+    }
+
+    [RelayCommand]
+    async Task Browse()
+    {
+        if (Host is null) return;
+        var current = (FolderText ?? "").Trim();
+        var folder = await Host.PickFolderAsync(_s.Get("browseTitle"), current.Length > 0 && Directory.Exists(current) ? current : null);
+        if (folder is not null) FolderText = folder;
+    }
+
+    // ------------------------------------------------------------------ self-test hooks (only used with --dry-run)
+
+    public void TickAllClosed() => SelectAllClosed();
+
+    /// <summary>Selects the first pending task and its preferred folder, as -SelfTest start did.</summary>
+    public void PrepareStartSelfTest()
+    {
+        SelectedTab = 1;
+        SelectedPending = PendingRows.FirstOrDefault();
+        if (SelectedPending is not null) FolderText = BoardRules.FolderChoices(SelectedPending.Task).FirstOrDefault() ?? "";
+    }
+}

@@ -1,0 +1,63 @@
+﻿Ticket: TK-10431
+Subject: [TK-10431] Product page shows "In stock" for sold-out items
+Sender: support@example.com
+Date: 2026-11-21
+Gmail thread ID: 19a3f0c2d4e5b6a1
+Site: WEB_ACM
+Prepared: 2026-11-21 10:05 (by AgentBoard while fetching mail; the task spec was written by Claude from the mail, the original mail and the attachments are kept as they were)
+
+==================== Task spec ====================
+
+# Task spec: Product page shows "In stock" for sold-out items
+
+## Goal
+The stock badge on the product page always matches the stock the cart checks.
+
+## Background
+- Since the 06:00 stock import on 21 Nov, sold-out items show "In stock" and can be added to the cart.
+- The badge reads a cached stock value; the cart reads the database.
+
+## Requirements
+
+### Functional requirements
+1. [ ] Clear the cached stock of every product the import changes.
+2. [ ] Show "Sold out" and disable "Add to cart" when the stock is 0.
+
+## Technical spec
+
+### Files / modules involved
+- The product page stock badge component
+- The stock import job (cache invalidation after the import)
+
+## Constraints and rules
+- Do not change the import file format.
+
+## Acceptance criteria
+1. [ ] After an import that sets a product to 0, its page shows "Sold out" within one minute.
+2. [ ] The complaint pattern in the attached chart does not recur after the next import.
+
+## Notes (optional)
+Chart attached by Acme support: complaints per hour on 21 Nov.
+
+==================== Original mail ====================
+
+---------- Message 1 ----------
+Sender: Acme Support <support@example.com>
+Date: 2026-11-21 09:41
+Subject: [TK-10431] Product page shows "In stock" for sold-out items
+
+Hello,
+
+since this morning customers can add sold-out items to the cart. The product page
+still says "In stock", and the order fails at checkout. It started right after the
+06:00 stock import. The attached chart shows the complaints per hour.
+
+Could you have a look today?
+
+Thanks,
+Acme Support
+
+==================== Attachments and pictures ====================
+
+Saved in this folder:
+- complaints-per-hour.png (10,106 bytes)

@@ -1,0 +1,19 @@
+{
+  "layout": "單號：{{ticket}}\n主旨：{{subject}}\n寄件人：{{from}}\n日期：{{date}}\nGmail 信件串 ID：{{threadId}}\n站台：{{site}}\n整理時間：{{createdAt}}（工作階段管理收信時自動整理；任務規格由 Claude 依信件撰寫，信件原文與附件由程式照原樣保存）\n\n==================== 任務規格 ====================\n\n{{spec}}\n\n==================== 信件原文 ====================\n\n{{original}}\n\n==================== 附件與圖片 ====================\n\n{{attachments}}\n",
+  "message": "---------- 第 {{n}} 封 ----------\n寄件人：{{from}}\n日期：{{date}}\n主旨：{{subject}}\n\n{{body}}\n\n",
+  "quoted": "（以下是先前信件的引用，內容已在上面，這裡省略）",
+  "saved": "已存在這個資料夾：",
+  "savedLine": "- {{name}}（{{size}} bytes）",
+  "duplicates": "另有 {{count}} 個附件與上面的檔案內容完全相同（例如每封回信都附的簽名圖片），沒有重複存放。",
+  "notSaved": "沒有存下來：",
+  "notSavedLine": "- {{name}}：{{reason}}",
+  "none": "（這個信件串沒有附件或內嵌圖片）",
+  "empty": "（無）",
+  "reasons": {
+    "raw-missing": "沒有取得這封信的原始內容（RAW）",
+    "raw-unreadable": "這封信的原始內容無法解析",
+    "outside-allowed-folder": "原始內容的暫存位置不在允許的資料夾內，已拒絕讀取",
+    "unreadable": "原始內容的暫存檔無法讀取（可能已被清除）",
+    "write-failed": "寫入檔案失敗"
+  }
+}

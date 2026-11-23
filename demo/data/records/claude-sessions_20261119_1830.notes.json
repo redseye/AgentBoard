@@ -1,0 +1,28 @@
+{
+  "sessions": [
+    {
+      "sessionId": "1b7e2d94-c05a-4f18-9e63-a2d4b8c06f71",
+      "topic": "Password-reset mails link to the old domain",
+      "progress": "The reset link is built from the configured site address; the mail template test checks the domain. Deployed to staging and checked by support.",
+      "next": "Nothing left; close the ticket after the release."
+    },
+    {
+      "sessionId": "3a9d6f10-82c4-4b57-a1e3-6d0b9c2f8e44",
+      "topic": "Sign-up: add an email confirmation step",
+      "progress": "The confirmation token table and the mail template are done; the link handler activates the account and is covered by tests.",
+      "next": "Block sign-in for unconfirmed accounts with a clear message and a \"send the link again\" button."
+    },
+    {
+      "sessionId": "7c1e4a2b-5d3f-4e8a-9b61-2f0c8d4e7a15",
+      "topic": "Checkout: discounted totals are rounded twice",
+      "progress": "Located the two places where the discount is rounded: per order line and on the order total.",
+      "next": "Write a unit test that reproduces the 0.01 difference before changing the code."
+    },
+    {
+      "sessionId": "5e2b8c71-0f4a-4d39-8c26-b17e9a3d5f02",
+      "topic": "Nightly invoice export: move to the new job runner",
+      "progress": "The export job was ported to the new job runner and ran once on the test server.",
+      "next": "Compare its output with the old export for the same week."
+    }
+  ]
+}

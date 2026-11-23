@@ -1,0 +1,32 @@
+{
+  "id": "TK-10355",
+  "status": "done",
+  "source": "mail",
+  "ticket": "TK-10355",
+  "title": "Password-reset mails link to the old domain",
+  "category": "WEB",
+  "brand": "ACM",
+  "cwd": "C:\\Work\\web\\acme",
+  "mail": {
+    "threadId": "19a08c3b2d7f1e90",
+    "subject": "[TK-10355] Reset link goes to the old domain",
+    "from": "support@example.com",
+    "date": "2026-11-10",
+    "summary": "The password-reset mail still links to the old shop domain, which only redirects to the home page."
+  },
+  "session": {
+    "sessionId": "1b7e2d94-c05a-4f18-9e63-a2d4b8c06f71",
+    "name": "reset-link",
+    "lastActivity": "2026-11-19 11:48",
+    "statusAtRecord": "idle",
+    "transcript": "",
+    "tool": "claude"
+  },
+  "progress": "The reset link is built from the configured site address; the mail template test checks the domain. Deployed to staging and checked by support.",
+  "next": "Nothing left; close the ticket after the release.",
+  "lastPrompt": "Update the changelog entry for the reset link fix.",
+  "createdAt": "2026-11-10 13:20",
+  "updatedAt": "2026-11-19 16:10",
+  "recordedAt": "2026-11-19 18:30",
+  "cwdCandidates": ["C:\\Work\\web\\acme", "C:\\Work\\web"]
+}

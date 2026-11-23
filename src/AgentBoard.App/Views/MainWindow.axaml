@@ -1,0 +1,717 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AgentBoard.App.ViewModels"
+        xmlns:ctl="using:AgentBoard.App.Controls"
+        xmlns:l="using:AgentBoard.App"
+        xmlns:views="using:AgentBoard.App.Views"
+        x:Class="AgentBoard.App.Views.MainWindow"
+        Icon="/Assets/app.ico"
+        x:DataType="vm:MainViewModel"
+        Title="{Binding WindowTitle}" Width="1200" Height="780" MinWidth="900" MinHeight="600"
+        WindowStartupLocation="CenterScreen">
+
+  <Window.Styles>
+    <!-- Narrow windows (class "compact", set from code-behind) drop the least important columns. -->
+    <Style Selector="Window.compact :is(Control).wide">
+      <Setter Property="IsVisible" Value="False"/>
+    </Style>
+  </Window.Styles>
+
+  <DockPanel>
+    <!-- Status bar: busy indicator, status text, data folder -->
+    <Border DockPanel.Dock="Bottom" Background="{DynamicResource RailBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
+            Padding="16,0" MinHeight="32">
+      <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
+        <ProgressBar Grid.Column="0" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="72" MinWidth="0" Height="4" MinHeight="0"
+                     Margin="0,0,10,0" VerticalAlignment="Center"/>
+        <TextBlock Grid.Column="1" Classes="caption" Classes.error="{Binding StatusIsError}" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis"
+                   VerticalAlignment="Center" ToolTip.Tip="{Binding StatusText}"/>
+        <TextBlock Grid.Column="2" Classes="caption wide" Text="{Binding RootPath}" VerticalAlignment="Center" Margin="16,0,0,0"/>
+      </Grid>
+    </Border>
+
+    <Grid ColumnDefinitions="216,*">
+      <!-- Navigation rail -->
+      <Border Grid.Column="0" Background="{DynamicResource RailBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,1,0">
+        <DockPanel Margin="12,16,12,12">
+          <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Spacing="10" Margin="6,0,0,20">
+            <Border Width="28" Height="28" CornerRadius="7" Background="{DynamicResource AccentBrush}">
+              <ctl:Icon Data="{DynamicResource Icon.Check}" Foreground="{DynamicResource OnAccentBrush}" Width="18" Height="18" StrokeThickness="2.6"/>
+            </Border>
+            <TextBlock Text="{l:Tr title}" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+          </StackPanel>
+          <Button DockPanel.Dock="Bottom" Classes="ghost" HorizontalAlignment="Stretch" HorizontalContentAlignment="Left" Padding="9,5"
+                  Command="{Binding RefreshCommand}" IsEnabled="{Binding CanRefresh}" ToolTip.Tip="{l:Tr ui.rail.refreshTip}">
+            <StackPanel Orientation="Horizontal" Spacing="10">
+              <ctl:Icon Data="{DynamicResource Icon.Refresh}"/>
+              <TextBlock Text="{l:Tr ui.rail.refresh}" VerticalAlignment="Center"/>
+            </StackPanel>
+          </Button>
+          <!-- Actions: reachable from every page in one click (secondary buttons; each page keeps its own single primary). -->
+          <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="0,0,0,8">
+            <StackPanel Spacing="6">
+              <TextBlock Classes="railHeading" Text="{l:Tr ui.rail.actions}"/>
+              <Button Classes="railAction" Command="{Binding AddTaskCommand}" IsEnabled="{Binding CanAddTask}"
+                      ToolTip.Tip="{l:Tr ui.rail.addTaskTip}">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <ctl:Icon Data="{DynamicResource Icon.Add}"/>
+                  <TextBlock Text="{l:Tr ui.rail.addTask}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+              <Button Classes="railAction" Command="{Binding FetchMailCommand}" IsEnabled="{Binding CanMail}" ToolTip.ShowOnDisabled="True"
+                      ToolTip.Tip="{Binding MailTip}">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <ctl:Icon Data="{DynamicResource Icon.Mail}"/>
+                  <TextBlock Text="{l:Tr ui.rail.mail}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+              <Button Classes="railAction" Command="{Binding SaveCommand}" IsEnabled="{Binding CanSave}"
+                      ToolTip.Tip="{l:Tr ui.rail.saveTip}">
+                <StackPanel Orientation="Horizontal" Spacing="10">
+                  <ctl:Icon Data="{DynamicResource Icon.Moon}"/>
+                  <TextBlock Text="{l:Tr ui.rail.save}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+            </StackPanel>
+          </Border>
+          <StackPanel Spacing="2">
+            <RadioButton Classes="nav" GroupName="Nav" IsChecked="{Binding IsActivePage}">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <ctl:Icon Data="{DynamicResource Icon.Active}"/>
+                <TextBlock Grid.Column="1" Text="{l:Tr ui.nav.active}" Margin="10,0" VerticalAlignment="Center"/>
+                <Border Grid.Column="2" Classes="count"><TextBlock Text="{Binding ActiveCount}"/></Border>
+              </Grid>
+            </RadioButton>
+            <RadioButton Classes="nav" GroupName="Nav" IsChecked="{Binding IsPendingPage}">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <ctl:Icon Data="{DynamicResource Icon.Inbox}"/>
+                <TextBlock Grid.Column="1" Text="{l:Tr ui.nav.pending}" Margin="10,0" VerticalAlignment="Center"/>
+                <Border Grid.Column="2" Classes="count"><TextBlock Text="{Binding PendingCount}"/></Border>
+              </Grid>
+            </RadioButton>
+            <RadioButton Classes="nav" GroupName="Nav" IsChecked="{Binding IsDonePage}">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <ctl:Icon Data="{DynamicResource Icon.Done}"/>
+                <TextBlock Grid.Column="1" Text="{l:Tr ui.nav.done}" Margin="10,0" VerticalAlignment="Center"/>
+                <Border Grid.Column="2" Classes="count"><TextBlock Text="{Binding DoneCount}"/></Border>
+              </Grid>
+            </RadioButton>
+            <RadioButton Classes="nav" GroupName="Nav" IsChecked="{Binding IsRecordsPage}">
+              <Grid ColumnDefinitions="Auto,*">
+                <ctl:Icon Data="{DynamicResource Icon.Records}"/>
+                <TextBlock Grid.Column="1" Text="{l:Tr ui.nav.records}" Margin="10,0" VerticalAlignment="Center"/>
+              </Grid>
+            </RadioButton>
+            <RadioButton Classes="nav" GroupName="Nav" IsChecked="{Binding IsSettingsPage}" Margin="0,12,0,0">
+              <Grid ColumnDefinitions="Auto,*">
+                <ctl:Icon Data="{DynamicResource Icon.Settings}"/>
+                <TextBlock Grid.Column="1" Text="{l:Tr ui.nav.settings}" Margin="10,0" VerticalAlignment="Center"/>
+              </Grid>
+            </RadioButton>
+          </StackPanel>
+        </DockPanel>
+      </Border>
+
+      <!-- Content -->
+      <DockPanel Grid.Column="1">
+        <Border DockPanel.Dock="Top" Classes="banner" IsVisible="{Binding DryRun}" Margin="24,14,24,0">
+          <!-- DockPanel, not a horizontal StackPanel: the text must get a finite width or it cannot wrap. -->
+          <DockPanel>
+            <ctl:Icon DockPanel.Dock="Left" Data="{DynamicResource Icon.Warning}" Width="16" Height="16" Margin="0,2,8,0" VerticalAlignment="Top"/>
+            <TextBlock Text="{l:Tr ui.banner.dryRun}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+          </DockPanel>
+        </Border>
+        <!-- A file that could not be read at start: what the app does meanwhile, and the folder that holds it -->
+        <ItemsControl DockPanel.Dock="Top" ItemsSource="{Binding FileProblems}" IsVisible="{Binding HasFileProblems}" Margin="24,14,24,0">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:FileProblem">
+              <Border Classes="banner" Margin="0,0,0,6">
+                <DockPanel>
+                  <ctl:Icon DockPanel.Dock="Left" Data="{DynamicResource Icon.Warning}" Width="16" Height="16" Margin="0,2,8,0" VerticalAlignment="Top"/>
+                  <Button DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" Content="{l:Tr ui.settings.where.openData}" IsVisible="{Binding InDataFolder}"
+                          Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).OpenDataFolderCommand}"/>
+                  <Button DockPanel.Dock="Right" Margin="12,0,0,0" VerticalAlignment="Center" Content="{l:Tr ui.settings.where.openProfile}" IsVisible="{Binding InProfile}"
+                          Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).OpenProfileFolderCommand}"/>
+                  <TextBlock Text="{Binding Text}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                </DockPanel>
+              </Border>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <Panel>
+          <!-- ======================= Active ======================= -->
+          <Grid IsVisible="{Binding IsActivePage}" Margin="{DynamicResource PagePadding}">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*" MinHeight="150"/>
+              <RowDefinition Height="10"/>
+              <RowDefinition Height="0.8*" MinHeight="150"/>
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Classes="pageTitle" Text="{l:Tr ui.active.title}"/>
+                <TextBlock Classes="subtitle" Text="{Binding ActiveSubtitle}"/>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <Button Content="{l:Tr ui.common.markDone}" Command="{Binding MarkDoneActiveCommand}" IsEnabled="{Binding CanDoneActive}"/>
+                <Button Classes="primary" Command="{Binding OpenSelectedCommand}" IsEnabled="{Binding CanOpen}">
+                  <StackPanel Orientation="Horizontal" Spacing="8">
+                    <ctl:Icon Data="{DynamicResource Icon.Open}" Width="16" Height="16"/>
+                    <TextBlock Text="{l:Tr ui.active.openSelected}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </Grid>
+
+            <DockPanel Grid.Row="1" Margin="0,0,0,10" LastChildFill="False">
+              <Button Classes="ghost" Content="{l:Tr ui.active.selectAllClosed}" Command="{Binding SelectAllClosedCommand}" IsEnabled="{Binding CanSelectAll}" Margin="-8,0,8,0"/>
+              <TextBlock Classes="caption" Text="{l:Tr ui.active.layout}" VerticalAlignment="Center" Margin="4,0,8,0"/>
+              <Border Background="{DynamicResource SurfaceSunkenBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1"
+                      CornerRadius="{DynamicResource RadiusMedium}" Padding="2">
+                <StackPanel Orientation="Horizontal" Spacing="2">
+                  <RadioButton Classes="segment" GroupName="Layout" Content="{l:Tr ui.active.layoutGrid}" IsChecked="{Binding LayoutGrid}"/>
+                  <RadioButton Classes="segment" GroupName="Layout" Content="{l:Tr ui.active.layoutTabs}" IsChecked="{Binding LayoutTabs}"/>
+                </StackPanel>
+              </Border>
+              <TextBlock DockPanel.Dock="Right" Classes="error" Text="{Binding ShellMissingText}" IsVisible="{Binding ShellMissing}"
+                         VerticalAlignment="Center" MaxWidth="420" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+            </DockPanel>
+
+            <Border Grid.Row="2" Classes="card" MinHeight="120" ClipToBounds="True">
+              <Panel>
+                <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasActive}">
+                  <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+                    <Grid ColumnDefinitions="32,Auto,3*,4*,Auto,Auto">
+                      <TextBlock Grid.Column="1" Classes="head" Width="92" Text="{l:Tr ui.active.colState}"/>
+                      <TextBlock Grid.Column="2" Classes="head" Margin="0,0,16,0" Text="{l:Tr ui.common.colTask}"/>
+                      <TextBlock Grid.Column="3" Classes="head" Margin="0,0,16,0" Text="{l:Tr ui.common.next}"/>
+                      <TextBlock Grid.Column="4" Classes="head" Width="124" Text="{l:Tr ui.active.colTool}"/>
+                      <TextBlock Grid.Column="5" Classes="head wide" Width="104" Margin="0" Text="{l:Tr ui.active.colLastActivity}"/>
+                    </Grid>
+                  </Border>
+                  <ListBox Grid.Row="1" Classes="board" ItemsSource="{Binding ActiveRows}" SelectedItem="{Binding SelectedActive}" SelectionMode="Single"
+                           ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:ActiveRow">
+                        <Grid ColumnDefinitions="32,Auto,3*,4*,Auto,Auto" Background="Transparent" MinHeight="54">
+                          <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanTick}" VerticalAlignment="Center" MinWidth="0" Padding="0"/>
+                          <Panel Grid.Column="1" Width="92" Margin="0,0,12,0" HorizontalAlignment="Left">
+                            <Border Classes="pill" Classes.running="{Binding IsRunningState}" Classes.warn="{Binding IsUnknownState}">
+                              <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Ellipse/>
+                                <TextBlock Text="{Binding StateText}"/>
+                              </StackPanel>
+                            </Border>
+                          </Panel>
+                          <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="4" Margin="0,0,16,0">
+                            <TextBlock Classes="cell" Margin="0" FontWeight="SemiBold" Text="{Binding Title}" ToolTip.Tip="{Binding FullTitle}"/>
+                            <!-- The folder button sits before the folder text, so it takes no column width; its 32 px hit area overhangs the line. -->
+                            <Grid ColumnDefinitions="Auto,Auto,*">
+                              <Border Classes="chip" IsVisible="{Binding HasTicket}" Margin="0,0,8,0"><TextBlock Text="{Binding Ticket}"/></Border>
+                              <Button Grid.Column="1" Classes="ghost" Width="32" Height="32" Padding="0" Margin="-8,-6,-3,-6" VerticalAlignment="Center"
+                                      Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).OpenWorkFolderCommand}" CommandParameter="{Binding}"
+                                      IsEnabled="{Binding CanOpenFolder}" ToolTip.Tip="{Binding OpenFolderTip}" ToolTip.ShowOnDisabled="True">
+                                <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="16" Height="16"/>
+                              </Button>
+                              <TextBlock Grid.Column="2" Classes="caption" Text="{Binding Folder}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"
+                                         ToolTip.Tip="{Binding Cwd}"/>
+                            </Grid>
+                          </StackPanel>
+                          <TextBlock Grid.Column="3" Classes="muted" Text="{Binding Next}" TextWrapping="Wrap" MaxLines="2" TextTrimming="CharacterEllipsis"
+                                     VerticalAlignment="Center" Margin="0,0,16,0" ToolTip.Tip="{Binding NextText}"/>
+                          <Panel Grid.Column="4" Width="124" Margin="0,0,12,0">
+                            <Border Classes="tag" IsVisible="{Binding HasTool}" Classes.claude="{Binding IsClaude}" Classes.codex="{Binding IsCodex}"
+                                    Classes.agy="{Binding IsAgy}" Classes.opencode="{Binding IsOpenCode}">
+                              <TextBlock Text="{Binding ToolName}"/>
+                            </Border>
+                          </Panel>
+                          <TextBlock Grid.Column="5" Classes="caption wide" Width="104" Text="{Binding LastActivity}" VerticalAlignment="Center"/>
+                        </Grid>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </Grid>
+                <StackPanel IsVisible="{Binding !HasActive}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" Margin="24">
+                  <ctl:Icon Data="{DynamicResource Icon.Active}" Width="36" Height="36" Foreground="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Center"/>
+                  <TextBlock Text="{l:Tr ui.active.emptyTitle}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                  <TextBlock Classes="caption" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460"
+                             Text="{l:Tr ui.active.emptyText}"/>
+                </StackPanel>
+              </Panel>
+            </Border>
+
+            <GridSplitter Grid.Row="3" Classes="rows" ResizeDirection="Rows" HorizontalAlignment="Stretch"/>
+
+            <Border Grid.Row="4" Classes="card">
+              <DockPanel>
+                <!-- The dry-run command shows whether or not a row is selected. -->
+                <StackPanel DockPanel.Dock="Top" IsVisible="{Binding ShowActiveCommand}" Margin="16,12,16,0">
+                  <TextBlock Classes="section" Text="{l:Tr ui.common.dryRunCommand}"/>
+                  <Border Classes="codeBlock" MaxHeight="96">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"><SelectableTextBlock Classes="code" Text="{Binding ActiveCommand}"/></ScrollViewer>
+                  </Border>
+                </StackPanel>
+              <Panel>
+                <TextBlock IsVisible="{Binding !HasActiveSelection}" Classes="caption" Text="{l:Tr ui.active.detailHint}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <ScrollViewer IsVisible="{Binding HasActiveSelection}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel Margin="{DynamicResource CardPadding}" Spacing="14">
+                    <StackPanel Spacing="8">
+                      <SelectableTextBlock Text="{Binding SelectedActive.FullTitle}" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                      <WrapPanel Orientation="Horizontal">
+                        <Border Classes="chip" IsVisible="{Binding SelectedActive.HasTicket}" Margin="0,0,8,4">
+                          <TextBlock Text="{Binding SelectedActive.Ticket}"/>
+                        </Border>
+                        <Border Classes="tag" IsVisible="{Binding SelectedActive.HasTool}" Margin="0,0,10,4"
+                                Classes.claude="{Binding SelectedActive.IsClaude}" Classes.codex="{Binding SelectedActive.IsCodex}"
+                                Classes.agy="{Binding SelectedActive.IsAgy}" Classes.opencode="{Binding SelectedActive.IsOpenCode}">
+                          <TextBlock Text="{Binding SelectedActive.ToolName}"/>
+                        </Border>
+                        <!-- A long path is trimmed so the button after it stays in view. -->
+                        <DockPanel Margin="0,0,14,4">
+                          <ctl:Icon DockPanel.Dock="Left" Data="{DynamicResource Icon.Folder}" Width="15" Height="15" Margin="0,0,5,0" Foreground="{DynamicResource TextTertiaryBrush}"/>
+                          <Button DockPanel.Dock="Right" Margin="7,0,0,0" VerticalAlignment="Center" Command="{Binding OpenWorkFolderCommand}" CommandParameter="{Binding SelectedActive}"
+                                  IsEnabled="{Binding SelectedActive.CanOpenFolder}" ToolTip.Tip="{Binding SelectedActive.OpenFolderTip}" ToolTip.ShowOnDisabled="True">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <ctl:Icon Data="{DynamicResource Icon.Open}" Width="15" Height="15"/>
+                              <TextBlock Text="{l:Tr ui.active.openFolder}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                          </Button>
+                          <SelectableTextBlock Text="{Binding SelectedActive.Cwd}" FontSize="{DynamicResource FontSizeCaption}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding SelectedActive.Cwd}"/>
+                        </DockPanel>
+                        <TextBlock Classes="caption" Margin="0,1,14,4" VerticalAlignment="Center">
+                          <Run Text="{l:Tr ui.active.sessionPrefix}"/><Run Text="{Binding SelectedActive.SessionName}"/>
+                        </TextBlock>
+                        <TextBlock Classes="caption" Margin="0,1,0,4" VerticalAlignment="Center">
+                          <Run Text="{l:Tr ui.active.recordedPrefix}"/><Run Text="{Binding SelectedActive.RecordedAt}"/>
+                        </TextBlock>
+                      </WrapPanel>
+                    </StackPanel>
+                    <Border Classes="mission" IsVisible="{Binding SelectedActive.Mission.HasMission}">
+                      <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                          <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                          <TextBlock Grid.Column="1" Text="{l:Tr ui.mission.title}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                          <SelectableTextBlock Grid.Column="2" Text="{Binding SelectedActive.Mission.Relative}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSizeCaption}"
+                                               Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                               ToolTip.Tip="{Binding SelectedActive.Mission.Folder}"/>
+                          <Button Grid.Column="3" Margin="12,0,0,0" Command="{Binding OpenMissionFolderCommand}" CommandParameter="{Binding SelectedActive.Mission.Folder}"
+                                  ToolTip.Tip="{l:Tr ui.mission.openTip}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <ctl:Icon Data="{DynamicResource Icon.Open}" Width="15" Height="15"/>
+                              <TextBlock Text="{l:Tr ui.mission.open}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                          </Button>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding SelectedActive.Mission.Files}">
+                          <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                          </ItemsControl.ItemsPanel>
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MissionFileItem">
+                              <Border Classes="chip" Margin="0,0,6,4">
+                                <TextBlock><Run Text="{Binding Name}"/><Run Text="  "/><Run Text="{Binding Size}" Foreground="{DynamicResource TextTertiaryBrush}"/></TextBlock>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </Border>
+                    <Grid ColumnDefinitions="*,24,*">
+                      <StackPanel Grid.Column="0">
+                        <TextBlock Classes="section" Text="{l:Tr ui.common.progress}"/>
+                        <SelectableTextBlock Classes="body" Text="{Binding SelectedActive.Progress}" IsVisible="{Binding SelectedActive.HasProgress}"/>
+                        <TextBlock Classes="caption" Text="{l:Tr ui.active.nothingYet}" IsVisible="{Binding !SelectedActive.HasProgress}"/>
+                      </StackPanel>
+                      <StackPanel Grid.Column="2">
+                        <TextBlock Classes="section" Text="{l:Tr ui.common.next}"/>
+                        <SelectableTextBlock Classes="body" Text="{Binding SelectedActive.NextText}" IsVisible="{Binding SelectedActive.HasNext}"/>
+                        <TextBlock Classes="caption" Text="{l:Tr ui.active.nothingYet}" IsVisible="{Binding !SelectedActive.HasNext}"/>
+                      </StackPanel>
+                    </Grid>
+                    <StackPanel IsVisible="{Binding SelectedActive.HasLastPrompt}">
+                      <TextBlock Classes="section" Text="{l:Tr ui.common.lastPrompt}"/>
+                      <SelectableTextBlock Classes="body" Text="{Binding SelectedActive.LastPrompt}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </StackPanel>
+                  </StackPanel>
+                </ScrollViewer>
+              </Panel>
+              </DockPanel>
+            </Border>
+          </Grid>
+
+          <!-- ======================= To start ======================= -->
+          <Grid IsVisible="{Binding IsPendingPage}" Margin="{DynamicResource PagePadding}">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*" MinHeight="150"/>
+              <RowDefinition Height="10"/>
+              <RowDefinition Height="0.9*" MinHeight="200"/>
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Classes="pageTitle" Text="{l:Tr ui.pending.title}"/>
+                <TextBlock Classes="subtitle" Text="{Binding PendingSubtitle}"/>
+              </StackPanel>
+              <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock Classes="error" Text="{Binding ShellMissingText}" IsVisible="{Binding ShellMissing}" VerticalAlignment="Center"
+                           MaxWidth="360" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip.Tip="{Binding ShellMissingText}"/>
+                <TextBlock Classes="error" Text="{Binding ClaudeMissingText}" IsVisible="{Binding ClaudeMissing}" VerticalAlignment="Center"
+                           MaxWidth="360" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip.Tip="{Binding ClaudeMissingText}"/>
+                <Button Content="{l:Tr ui.common.markDone}" Command="{Binding MarkDonePendingCommand}" IsEnabled="{Binding CanDonePending}"/>
+              </StackPanel>
+            </Grid>
+
+            <Border Grid.Row="1" Classes="card" MinHeight="120" ClipToBounds="True">
+              <Panel>
+                <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasPending}">
+                  <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto">
+                      <TextBlock Grid.Column="0" Classes="head" Width="104" Text="{l:Tr ui.common.colTicket}"/>
+                      <TextBlock Grid.Column="1" Classes="head" Margin="0,0,16,0" Text="{l:Tr ui.common.colTask}"/>
+                      <TextBlock Grid.Column="2" Classes="head" Width="92" Text="{l:Tr ui.pending.colCategory}"/>
+                      <TextBlock Grid.Column="3" Classes="head wide" Width="60" Text="{l:Tr ui.pending.colBrand}"/>
+                      <TextBlock Grid.Column="4" Classes="head" Width="88" Margin="0" Text="{l:Tr ui.pending.colDate}" ToolTip.Tip="{l:Tr ui.pending.colDateTip}"/>
+                    </Grid>
+                  </Border>
+                  <ListBox Grid.Row="1" Classes="board" ItemsSource="{Binding PendingRows}" SelectedItem="{Binding SelectedPending}" SelectionMode="Single"
+                           ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:PendingRow">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto" Background="Transparent" MinHeight="54">
+                          <Panel Grid.Column="0" Width="104" Margin="0,0,12,0">
+                            <Border Classes="chip" IsVisible="{Binding HasTicket}"><TextBlock Text="{Binding Ticket}"/></Border>
+                          </Panel>
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                            <TextBlock Classes="cell" Margin="0" FontWeight="SemiBold" Text="{Binding Title}" ToolTip.Tip="{Binding Subject}"/>
+                            <TextBlock Classes="caption" Text="{Binding From}" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding FromFull}"/>
+                          </StackPanel>
+                          <Panel Grid.Column="2" Width="92" Margin="0,0,12,0">
+                            <Border Classes="tag" IsVisible="{Binding HasCategory}"><TextBlock Text="{Binding Category}"/></Border>
+                          </Panel>
+                          <TextBlock Grid.Column="3" Classes="cell muted wide" Width="60" Text="{Binding Brand}"/>
+                          <TextBlock Grid.Column="4" Classes="caption" Width="88" Text="{Binding Date}" VerticalAlignment="Center"/>
+                        </Grid>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </Grid>
+                <StackPanel IsVisible="{Binding !HasPending}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" Margin="24">
+                  <ctl:Icon Data="{DynamicResource Icon.Inbox}" Width="36" Height="36" Foreground="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Center"/>
+                  <TextBlock Text="{l:Tr ui.pending.emptyTitle}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                  <TextBlock Classes="caption" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460"
+                             Text="{Binding PendingEmptyText}"/>
+                </StackPanel>
+              </Panel>
+            </Border>
+
+            <GridSplitter Grid.Row="2" Classes="rows" ResizeDirection="Rows" HorizontalAlignment="Stretch"/>
+
+            <Border Grid.Row="3" Classes="card">
+              <DockPanel>
+                <!-- Start bar: the page's primary action -->
+                <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,10">
+                  <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto">
+                    <TextBlock Grid.Column="0" Classes="caption" Text="{l:Tr ui.pending.folder}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                    <ComboBox Grid.Column="1" IsEditable="True" HorizontalAlignment="Stretch" ItemsSource="{Binding FolderChoices}"
+                              Text="{Binding FolderText}" IsEnabled="{Binding CanPickFolder}"/>
+                    <Button Grid.Column="2" Margin="8,0,0,0" Command="{Binding BrowseCommand}" IsEnabled="{Binding CanPickFolder}" ToolTip.Tip="{l:Tr ui.common.browseTip}">
+                      <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="16" Height="16"/>
+                        <TextBlock Text="{l:Tr ui.common.browse}" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Button>
+                    <TextBlock Grid.Column="3" Classes="caption" Text="{l:Tr ui.pending.tool}" VerticalAlignment="Center" Margin="16,0,8,0"/>
+                    <ComboBox Grid.Column="4" MinWidth="150" ItemsSource="{Binding StartTools}" SelectedItem="{Binding StartTool}" IsEnabled="{Binding CanPickFolder}">
+                      <ComboBox.ItemTemplate>
+                        <DataTemplate x:DataType="vm:ToolChoice">
+                          <TextBlock Text="{Binding Name}"/>
+                        </DataTemplate>
+                      </ComboBox.ItemTemplate>
+                    </ComboBox>
+                    <Button Grid.Column="5" Classes="primary" Margin="10,0,0,0" Command="{Binding StartCommand}" IsEnabled="{Binding CanStart}">
+                      <StackPanel Orientation="Horizontal" Spacing="8">
+                        <ctl:Icon Data="{DynamicResource Icon.Play}" Width="16" Height="16"/>
+                        <TextBlock Text="{l:Tr ui.pending.start}" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Button>
+                  </Grid>
+                </Border>
+                <StackPanel DockPanel.Dock="Top" IsVisible="{Binding ShowPendingCommand}" Margin="16,12,16,0">
+                  <TextBlock Classes="section" Text="{l:Tr ui.common.dryRunCommand}"/>
+                  <Border Classes="codeBlock" MaxHeight="96">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto"><SelectableTextBlock Classes="code" Text="{Binding PendingCommand}"/></ScrollViewer>
+                  </Border>
+                </StackPanel>
+                <Panel>
+                  <TextBlock IsVisible="{Binding !HasPendingSelection}" Classes="caption" Text="{l:Tr ui.pending.detailHint}"
+                             HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  <ScrollViewer IsVisible="{Binding HasPendingSelection}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                    <StackPanel Margin="{DynamicResource CardPadding}" Spacing="14">
+                      <StackPanel Spacing="8">
+                        <SelectableTextBlock Text="{Binding SelectedPending.Subject}" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                        <WrapPanel Orientation="Horizontal">
+                          <Border Classes="chip" IsVisible="{Binding SelectedPending.HasTicket}" Margin="0,0,8,4">
+                            <TextBlock Text="{Binding SelectedPending.Ticket}"/>
+                          </Border>
+                          <Border Classes="tag" IsVisible="{Binding SelectedPending.HasCategory}" Margin="0,0,8,4">
+                            <TextBlock Text="{Binding SelectedPending.Category}"/>
+                          </Border>
+                          <Border Classes="tag" IsVisible="{Binding SelectedPending.HasBrand}" Margin="0,0,12,4">
+                            <TextBlock Text="{Binding SelectedPending.Brand}"/>
+                          </Border>
+                          <TextBlock Classes="caption" Margin="0,1,14,4" VerticalAlignment="Center" Text="{Binding SelectedPending.FromFull}"/>
+                          <TextBlock Classes="caption" Margin="0,1,0,4" VerticalAlignment="Center" Text="{Binding SelectedPending.DateDetail}"/>
+                        </WrapPanel>
+                      </StackPanel>
+                      <!-- The Mission folder the mail fetch made (INFO.TXT with the spec and the original mail, plus the
+                           attachments): right under the title, so it is seen before the summary. -->
+                      <Border Classes="mission" IsVisible="{Binding SelectedPending.Mission.HasMission}">
+                        <StackPanel Spacing="8">
+                          <Grid ColumnDefinitions="Auto,Auto,*,Auto">
+                            <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="16" Height="16" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                            <TextBlock Grid.Column="1" Text="{l:Tr ui.mission.title}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                            <SelectableTextBlock Grid.Column="2" Text="{Binding SelectedPending.Mission.Relative}" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSizeCaption}"
+                                                 Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                                 ToolTip.Tip="{Binding SelectedPending.Mission.Folder}"/>
+                            <Button Grid.Column="3" Margin="12,0,0,0" Command="{Binding OpenMissionFolderCommand}" CommandParameter="{Binding SelectedPending.Mission.Folder}"
+                                    ToolTip.Tip="{l:Tr ui.mission.openTip}">
+                              <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ctl:Icon Data="{DynamicResource Icon.Open}" Width="15" Height="15"/>
+                                <TextBlock Text="{l:Tr ui.mission.open}" VerticalAlignment="Center"/>
+                              </StackPanel>
+                            </Button>
+                          </Grid>
+                          <ItemsControl ItemsSource="{Binding SelectedPending.Mission.Files}">
+                            <ItemsControl.ItemsPanel>
+                              <ItemsPanelTemplate><WrapPanel Orientation="Horizontal"/></ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                              <DataTemplate x:DataType="vm:MissionFileItem">
+                                <Border Classes="chip" Margin="0,0,6,4">
+                                  <TextBlock><Run Text="{Binding Name}"/><Run Text="  "/><Run Text="{Binding Size}" Foreground="{DynamicResource TextTertiaryBrush}"/></TextBlock>
+                                </Border>
+                              </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                          </ItemsControl>
+                        </StackPanel>
+                      </Border>
+                      <!-- A task added by hand shows its description; a mail task its summary (both once a mail was attached by ticket). -->
+                      <StackPanel IsVisible="{Binding SelectedPending.ShowDescription}">
+                        <TextBlock Classes="section" Text="{l:Tr ui.pending.description}"/>
+                        <SelectableTextBlock Classes="body" Text="{Binding SelectedPending.Description}" IsVisible="{Binding SelectedPending.HasDescription}"/>
+                        <TextBlock Classes="caption" Text="{l:Tr ui.pending.noDescription}" IsVisible="{Binding !SelectedPending.HasDescription}"/>
+                      </StackPanel>
+                      <StackPanel IsVisible="{Binding SelectedPending.ShowMailSummary}">
+                        <TextBlock Classes="section" Text="{l:Tr ui.pending.mailSummary}"/>
+                        <SelectableTextBlock Classes="body" Text="{Binding SelectedPending.Summary}" IsVisible="{Binding SelectedPending.HasSummary}"/>
+                        <TextBlock Classes="caption" Text="{l:Tr ui.pending.noSummary}" IsVisible="{Binding !SelectedPending.HasSummary}"/>
+                      </StackPanel>
+                    </StackPanel>
+                  </ScrollViewer>
+                </Panel>
+              </DockPanel>
+            </Border>
+          </Grid>
+
+          <!-- ======================= Done ======================= -->
+          <Grid IsVisible="{Binding IsDonePage}" Margin="{DynamicResource PagePadding}" RowDefinitions="Auto,*">
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Classes="pageTitle" Text="{l:Tr ui.done.title}"/>
+                <TextBlock Classes="subtitle" Text="{Binding DoneSubtitle}"/>
+              </StackPanel>
+              <Button Grid.Column="1" Classes="primary" Command="{Binding RestoreCommand}" IsEnabled="{Binding CanRestore}" VerticalAlignment="Center"
+                      ToolTip.Tip="{l:Tr ui.done.restoreTip}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ctl:Icon Data="{DynamicResource Icon.Undo}" Width="16" Height="16"/>
+                  <TextBlock Text="{l:Tr ui.done.restore}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+            </Grid>
+            <Border Grid.Row="1" Classes="card" ClipToBounds="True">
+              <Panel>
+                <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasDone}">
+                  <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <TextBlock Grid.Column="0" Classes="head" Width="104" Text="{l:Tr ui.common.colTicket}"/>
+                      <TextBlock Grid.Column="1" Classes="head" Margin="0,0,16,0" Text="{l:Tr ui.common.colTask}"/>
+                      <TextBlock Grid.Column="2" Classes="head" Width="118" Margin="0" Text="{l:Tr ui.done.colDoneAt}"/>
+                    </Grid>
+                  </Border>
+                  <ListBox Grid.Row="1" Classes="board" ItemsSource="{Binding DoneRows}" SelectedItem="{Binding SelectedDone}" SelectionMode="Single"
+                           ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:DoneRow">
+                        <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent" MinHeight="54">
+                          <Panel Grid.Column="0" Width="104" Margin="0,0,12,0">
+                            <Border Classes="chip" IsVisible="{Binding HasTicket}"><TextBlock Text="{Binding Ticket}"/></Border>
+                          </Panel>
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                            <TextBlock Classes="cell" Margin="0" Text="{Binding Title}" ToolTip.Tip="{Binding Title}"/>
+                            <TextBlock Classes="caption" Text="{Binding Folder}" TextTrimming="CharacterEllipsis"/>
+                          </StackPanel>
+                          <TextBlock Grid.Column="2" Classes="caption" Width="118" Text="{Binding DoneAt}" VerticalAlignment="Center"/>
+                        </Grid>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </Grid>
+                <StackPanel IsVisible="{Binding !HasDone}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" Margin="24">
+                  <ctl:Icon Data="{DynamicResource Icon.Done}" Width="36" Height="36" Foreground="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Center"/>
+                  <TextBlock Text="{l:Tr ui.done.emptyTitle}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                  <TextBlock Classes="caption" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460"
+                             Text="{l:Tr ui.done.emptyText}"/>
+                </StackPanel>
+              </Panel>
+            </Border>
+          </Grid>
+
+          <!-- ======================= Day-end records (read-only) ======================= -->
+          <Grid IsVisible="{Binding IsRecordsPage}" Margin="{DynamicResource PagePadding}" RowDefinitions="Auto,*">
+            <StackPanel Grid.Row="0" Margin="0,0,0,14">
+              <TextBlock Classes="pageTitle" Text="{l:Tr ui.records.title}"/>
+              <TextBlock Classes="subtitle" Text="{Binding RecordsSubtitle}"/>
+            </StackPanel>
+            <Grid Grid.Row="1" ColumnDefinitions="216,14,*">
+              <!-- The records, newest first -->
+              <Border Grid.Column="0" Classes="card" ClipToBounds="True">
+                <Panel>
+                  <ListBox Classes="board" ItemsSource="{Binding Records}" SelectedItem="{Binding SelectedRecord}" SelectionMode="Single"
+                           IsVisible="{Binding HasRecords}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:RecordRow">
+                        <StackPanel Background="Transparent" VerticalAlignment="Center" Spacing="3" Margin="0,9">
+                          <TextBlock Classes="cell" Margin="0" FontWeight="SemiBold">
+                            <Run Text="{Binding DateText}"/><Run Text="  "/><Run Text="{Binding TimeText}"/>
+                          </TextBlock>
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <TextBlock Classes="caption" Text="{Binding CountText}" VerticalAlignment="Center"/>
+                            <Border Classes="pill warn" IsVisible="{Binding !HasNotes}">
+                              <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse/><TextBlock Text="{l:Tr ui.records.noSummaryPill}"/></StackPanel>
+                            </Border>
+                          </StackPanel>
+                        </StackPanel>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                  <StackPanel IsVisible="{Binding !HasRecords}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" Margin="20">
+                    <ctl:Icon Data="{DynamicResource Icon.Records}" Width="36" Height="36" Foreground="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Center"/>
+                    <TextBlock Text="{l:Tr ui.records.emptyTitle}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                    <TextBlock Classes="caption" TextAlignment="Center" TextWrapping="Wrap"
+                               Text="{l:Tr ui.records.emptyText}"/>
+                  </StackPanel>
+                </Panel>
+              </Border>
+
+              <!-- The selected record: every session with its topic / progress / next step -->
+              <Border Grid.Column="2" Classes="card" ClipToBounds="True">
+                <Panel>
+                  <TextBlock IsVisible="{Binding !HasRecordSelection}" Classes="caption" Text="{l:Tr ui.records.detailHint}"
+                             HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" Margin="24"/>
+                  <DockPanel IsVisible="{Binding HasRecordSelection}">
+                    <Border DockPanel.Dock="Top" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="{DynamicResource CardPadding}">
+                      <StackPanel Spacing="8">
+                        <StackPanel Spacing="2">
+                          <TextBlock Text="{Binding SelectedRecord.Header}" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="SemiBold"/>
+                          <TextBlock Classes="caption" Text="{Binding SelectedRecord.FileText}" TextTrimming="CharacterEllipsis"
+                                     ToolTip.Tip="{Binding SelectedRecord.Path}"/>
+                        </StackPanel>
+                        <Border Classes="banner" IsVisible="{Binding !SelectedRecord.HasNotes}" HorizontalAlignment="Left">
+                          <StackPanel Orientation="Horizontal" Spacing="8">
+                            <ctl:Icon Data="{DynamicResource Icon.Warning}" Width="16" Height="16"/>
+                            <TextBlock TextWrapping="Wrap" VerticalAlignment="Center"
+                                       Text="{l:Tr ui.records.noSummaryBanner}"/>
+                          </StackPanel>
+                        </Border>
+                      </StackPanel>
+                    </Border>
+                    <Panel>
+                      <TextBlock IsVisible="{Binding !SelectedRecord.HasSessions}" Classes="caption" Text="{l:Tr ui.records.noSessions}"
+                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      <ScrollViewer IsVisible="{Binding SelectedRecord.HasSessions}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <ItemsControl ItemsSource="{Binding SelectedRecord.Sessions}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:RecordSessionRow">
+                              <Border BorderBrush="{DynamicResource SeparatorBrush}" BorderThickness="0,0,0,1" Padding="16,14,16,16">
+                                <StackPanel Spacing="12">
+                                  <StackPanel Spacing="6">
+                                    <WrapPanel Orientation="Horizontal">
+                                      <Border Classes="tag" Margin="0,0,10,4" Classes.claude="{Binding IsClaude}" Classes.codex="{Binding IsCodex}"
+                                              Classes.agy="{Binding IsAgy}" Classes.opencode="{Binding IsOpenCode}">
+                                        <TextBlock Text="{Binding ToolName}"/>
+                                      </Border>
+                                      <SelectableTextBlock Text="{Binding Name}" IsVisible="{Binding HasName}" FontWeight="SemiBold" VerticalAlignment="Center" Margin="0,0,10,4"/>
+                                      <Border Classes="pill" Classes.running="{Binding IsBusyState}" IsVisible="{Binding HasState}" Margin="0,0,10,4">
+                                        <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse/><TextBlock Text="{Binding StateText}"/></StackPanel>
+                                      </Border>
+                                      <TextBlock Classes="caption" IsVisible="{Binding HasLastActivity}" VerticalAlignment="Center" Margin="0,0,0,4">
+                                        <Run Text="{l:Tr ui.records.lastActivityPrefix}"/><Run Text="{Binding LastActivity}"/>
+                                      </TextBlock>
+                                    </WrapPanel>
+                                    <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding HasCwd}">
+                                      <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="15" Height="15" Foreground="{DynamicResource TextTertiaryBrush}"
+                                                VerticalAlignment="Top" Margin="0,1,5,0"/>
+                                      <!-- Long paths wrap instead of running under the card's edge. -->
+                                      <SelectableTextBlock Grid.Column="1" Text="{Binding Cwd}" FontSize="{DynamicResource FontSizeCaption}" Foreground="{DynamicResource TextSecondaryBrush}"
+                                                           TextWrapping="Wrap"/>
+                                    </Grid>
+                                  </StackPanel>
+
+                                  <!-- With a summary: topic / progress / next step -->
+                                  <StackPanel Spacing="12" IsVisible="{Binding HasNote}">
+                                    <StackPanel>
+                                      <TextBlock Classes="section" Text="{l:Tr ui.records.topic}"/>
+                                      <SelectableTextBlock Classes="body" Text="{Binding Topic}" IsVisible="{Binding HasTopic}" FontWeight="SemiBold"/>
+                                      <TextBlock Classes="caption" Text="{l:Tr ui.records.empty}" IsVisible="{Binding !HasTopic}"/>
+                                    </StackPanel>
+                                    <Grid ColumnDefinitions="*,24,*">
+                                      <StackPanel Grid.Column="0">
+                                        <TextBlock Classes="section" Text="{l:Tr ui.common.progress}"/>
+                                        <SelectableTextBlock Classes="body" Text="{Binding Progress}" IsVisible="{Binding HasProgress}"/>
+                                        <TextBlock Classes="caption" Text="{l:Tr ui.records.empty}" IsVisible="{Binding !HasProgress}"/>
+                                      </StackPanel>
+                                      <StackPanel Grid.Column="2">
+                                        <TextBlock Classes="section" Text="{l:Tr ui.common.next}"/>
+                                        <SelectableTextBlock Classes="body" Text="{Binding Next}" IsVisible="{Binding HasNext}"/>
+                                        <TextBlock Classes="caption" Text="{l:Tr ui.records.empty}" IsVisible="{Binding !HasNext}"/>
+                                      </StackPanel>
+                                    </Grid>
+                                  </StackPanel>
+
+                                  <!-- Without one: what the snapshot itself has -->
+                                  <StackPanel Spacing="12" IsVisible="{Binding NoNote}">
+                                    <TextBlock Classes="caption" Text="{l:Tr ui.records.sessionNoSummary}" IsVisible="{Binding MissingNote}"/>
+                                    <StackPanel>
+                                      <TextBlock Classes="section" Text="{l:Tr ui.records.titleLabel}"/>
+                                      <SelectableTextBlock Classes="body" Text="{Binding Title}" IsVisible="{Binding HasTitle}"/>
+                                      <TextBlock Classes="caption" Text="{l:Tr ui.records.noTitle}" IsVisible="{Binding !HasTitle}"/>
+                                    </StackPanel>
+                                    <StackPanel IsVisible="{Binding HasLastPrompt}">
+                                      <TextBlock Classes="section" Text="{l:Tr ui.common.lastPrompt}"/>
+                                      <SelectableTextBlock Classes="body" Text="{Binding LastPrompt}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </StackPanel>
+                                  </StackPanel>
+                                </StackPanel>
+                              </Border>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </ScrollViewer>
+                    </Panel>
+                  </DockPanel>
+                </Panel>
+              </Border>
+            </Grid>
+          </Grid>
+
+          <!-- ======================= Settings (sections, one Save; see SettingsView) ======================= -->
+          <views:SettingsView IsVisible="{Binding IsSettingsPage}"/>
+        </Panel>
+      </DockPanel>
+    </Grid>
+  </DockPanel>
+</Window>

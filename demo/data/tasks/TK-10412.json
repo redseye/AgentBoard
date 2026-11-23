@@ -1,0 +1,32 @@
+{
+  "id": "TK-10412",
+  "status": "active",
+  "source": "mail",
+  "ticket": "TK-10412",
+  "title": "Checkout: discounted totals are rounded twice",
+  "category": "WEB",
+  "brand": "ACM",
+  "cwd": "C:\\Work\\web\\acme",
+  "mail": {
+    "threadId": "19a2c7e0b41d93f5",
+    "subject": "[TK-10412] Checkout total is 0.01 off with a discount code",
+    "from": "support@example.com",
+    "date": "2026-11-17",
+    "summary": "Acme support reports that orders with a percentage discount code show a total 0.01 higher than the sum of the lines."
+  },
+  "session": {
+    "sessionId": "7c1e4a2b-5d3f-4e8a-9b61-2f0c8d4e7a15",
+    "name": "checkout-rounding",
+    "lastActivity": "2026-11-20 18:41",
+    "statusAtRecord": "idle",
+    "transcript": "",
+    "tool": "claude"
+  },
+  "progress": "Found the cause: the discount is rounded per line and again on the order total. Added a failing unit test that reproduces the 0.01 difference.",
+  "next": "Round only once, on the order total, then run the checkout test suite and compare three sample orders from the ticket.",
+  "lastPrompt": "Keep the per-line display rounding, but compute the total from the unrounded amounts.",
+  "createdAt": "2026-11-17 09:12",
+  "updatedAt": "2026-11-20 18:45",
+  "recordedAt": "2026-11-20 18:45",
+  "cwdCandidates": ["C:\\Work\\web\\acme", "C:\\Work\\web"]
+}

@@ -1,0 +1,185 @@
+# AgentBoard（工作階段管理）
+
+[English](README.md)
+
+給程式代理工作階段（Claude Code、Codex、Antigravity）用的 Windows 桌面任務看板。
+
+用程式代理工作，很快就會同時開著許多工作階段，各自在自己的終端機和資料夾裡。到了隔天早上，已經記不得開過哪些、每個做到哪、
+下一步是什麼。同時，新的工作還不斷從信件進來。工作階段管理把這些工作放在同一個看板上：哪些正在進行、哪些等著開工，
+以及每個任務做到哪、下一步是什麼。
+
+![進行中看板，選取了一個任務](docs/images/board.zh-TW.png)
+
+## 功能
+
+- **三種狀態的任務看板。** 「待開工」、「進行中」、「已完成」。任務可以標為完成，之後也能恢復；有工作階段的任務恢復到
+  進行中，沒有的恢復到待開工。
+- **收工紀錄。** 按「收工記錄」會記錄目前開著的工作階段，並由您自己的 Claude Code 為每一個寫下主題、做到哪和下一步。
+  看板上的任務會更新成這些內容，每份紀錄也都保留在「收工紀錄」裡。摘要失敗時，工作階段清單仍會存下來。
+- **重新開啟工作階段。** 隔天在「進行中」勾選任務（「全選未開啟」會勾選所有沒在執行的），按「開啟所選」：Windows Terminal
+  會在各自的資料夾重新開啟每個工作階段，可選 2x2 分割（每個分頁四個）或每個一個分頁。
+- **信件變成任務。** 「收信」透過 Claude Code 的 Gmail 連接器搜尋 Gmail（您設定的搜尋條件，例如 `from:example.com`，往回
+  若干天）。每個新的郵件串會成為一筆待開工任務，依您的類別分好、附上簡短摘要和建議的工作資料夾。程式也會為每一筆建立
+  Mission 資料夾 `Mission\<站台>\PRO<n>`，裡面有 `INFO.TXT`（Claude 寫的任務規格，接著是原封不動的原始信件內容）和信件的附件。
+  郵件串的單號若符合既有任務，就加到那個任務上，不另建新任務。
+- **自行新增任務。** 「新增任務」要填主題，單號、類別、品牌、工作資料夾和說明都是選填。
+- **開工。** 在「待開工」選一筆任務，選好工作資料夾和工具，按「開工」：程式把任務說明寫到 `tasks\<編號>.brief.md`，並在
+  Windows Terminal 裡於該資料夾開啟新的工作階段。Claude Code 工作階段還能讀取任務說明所在的資料夾和任務的 Mission 資料夾。
+  預設工作階段會等您下指令；開啟「開工後自動讀取任務說明並開始」後，它會立刻照著任務說明開始做。
+
+![待開工，選取的任務附有 Mission 資料夾](docs/images/to-start.zh-TW.png)
+
+### 代理工具
+
+| 工具 | 列出工作階段 | 偵測執行中 | 恢復（重新開啟） | 開工（帶入提示） | 預先指定工作階段 ID |
+|---|---|---|---|---|---|
+| Claude Code | 是 | 是 | 是 | 是 | 是 |
+| Codex（CLI） | 是 | 否 | 是 | 是 | 否 |
+| Antigravity（`agy` 終端機版，不是 IDE） | 是 | 是 | 是 | 是 | 否 |
+| OpenCode | 否 | 否 | 否 | 否 | 否 |
+
+- **Claude Code** 完整支援；不論工作階段用哪個工具，收工摘要和收信也都由它執行。
+- **Codex** 沒有留下工作階段是否開著的紀錄，所以看板把它的工作階段顯示為「無法偵測」，「全選未開啟」不會勾它；收工記錄時
+  會記錄 24 小時內有活動的 Codex CLI 工作階段。
+- **Codex 和 Antigravity** 無法事先指定工作階段 ID，所以「開工」後程式會在約 60 秒內尋找新的工作階段。找不到時任務留在
+  待開工，下一次收工記錄會依單號把工作階段接上（前提是工作階段內容提到這個單號）。
+- **OpenCode** 只做偵測：開發這個程式的電腦沒有安裝它，指令無法驗證，所以其他功能都還沒提供。
+
+## 需求
+
+- Windows 10 或 11。
+- 建置需要 [.NET 10 SDK](https://dotnet.microsoft.com/download)。
+- [Windows Terminal](https://aka.ms/terminal)（`wt` 在 PATH 上）。
+- PowerShell 7（`pwsh`）或 Windows PowerShell。
+- [Claude Code](https://claude.com/claude-code)，已安裝（`claude` 在 PATH 上）並已登入。
+
+選用：
+
+- Claude Code 的 Gmail 連接器，「收信」需要它：到 claude.ai 的「設定 → Connectors」啟用並授權 Gmail，要用 Claude Code 登入的
+  同一個帳號。Claude Code 用 API 金鑰（而不是 Claude 帳號）登入時，可能無法使用連接器。
+- Codex CLI（`codex`）和 Antigravity CLI（`agy`），如果您有在用。
+
+## 建置與執行
+
+從全新的 clone 開始，在 PowerShell 裡：
+
+```powershell
+git clone <repository-url> AgentBoard
+cd AgentBoard
+dotnet build -c Release
+dotnet test -c Release
+```
+
+建議先用虛構的示範資料試試看（[demo/README.md](demo/README.md)）。`--dry-run` 讓「開啟所選」和「開工」只顯示將執行的
+指令，不會真的開啟任何東西：
+
+```powershell
+dotnet run --project src\AgentBoard.App -c Release -- --root demo\data --dry-run
+```
+
+正式執行（第一次啟動會開啟初次設定）：
+
+```powershell
+dotnet run --project src\AgentBoard.App -c Release
+```
+
+想要一個可以保留或複製到別處的資料夾，就發行（publish）後從那裡啟動 `AgentBoard.exe`（需要 .NET 10 執行階段）：
+
+```powershell
+dotnet publish src\AgentBoard.App -c Release -o publish
+.\publish\AgentBoard.exe
+```
+
+## 初次設定
+
+![初次設定](docs/images/setup.zh-TW.png)
+
+初次設定依序詢問：
+
+1. **介面語言**：繁體中文或英文（收工摘要、任務說明和 Mission 資料夾也用這個語言寫）。
+2. **資料資料夾**：任務、收工紀錄和 Mission 資料夾放在哪裡（建議：「文件」資料夾裡的 `Documents\AgentBoard`）。已經有資料的資料夾會直接沿用。
+3. **Claude Code**：檢查是否已安裝並登入（只執行 `claude --version` 和 `claude auth status`）。
+4. **代理工具**：工作階段可以用哪些工具，以及「開工」預設用哪一個。
+5. **終端機**：尋找 Windows Terminal 和 PowerShell，並選擇工作階段使用哪個 PowerShell。
+6. **收信**（選填）：Gmail 搜尋條件和往回幾天；並檢查連接器。
+7. **單號**（選填）：找出您單號的規則運算式，附測試欄位。
+8. **類別**（選填）：第一個類別和它的工作資料夾。
+9. **確認**：列出按「完成」會寫入的所有東西。按「完成」之前什麼都不會寫入，按「取消」也不會寫入任何東西。
+
+這些之後都能在「設定」裡修改。
+
+![設定 › 收信](docs/images/settings-mail.zh-TW.png)
+
+## 資料存在哪裡
+
+任務、收工紀錄、Mission 資料夾、`settings.json` 和 `categories.json` 都在您選的資料資料夾裡；用哪個資料夾以及介面語言，
+則記在 `%APPDATA%\AgentBoard\app-config.json`。每個檔案和欄位的說明見 [docs/configuration.zh-TW.md](docs/configuration.zh-TW.md)。
+
+## 隱私與安全
+
+- **程式本身不建立任何網路連線。** 原始碼裡沒有 HTTP 用戶端、網路請求或 socket。它只啟動本機程式：Windows Terminal（裡面跑
+  PowerShell 和代理工具）、背景的 `claude`，以及檔案總管。
+- **收工摘要經由您自己的 Claude Code。** 程式把每個被記錄的工作階段的名稱、資料夾、標題、第一個和最後幾個提問，以及最後一則
+  回覆的結尾（都經過截短）交給 `claude -p`。這次呼叫不開任何工具、不載入 MCP 伺服器、也不保存工作階段。和任何 Claude Code
+  提示一樣，Claude Code 會把這些文字送到 Anthropic。
+- **信件經由您自己的 Claude Code 和它的 Gmail 連接器，唯讀。** 只允許 Gmail 的搜尋和讀取工具，Claude Code 內建工具全部關閉，
+  不會跳出任何權限詢問；所有可能改變信箱的 Gmail 工具（寄信、回覆、轉寄、草稿、標籤、垃圾郵件、刪除、下載附件）都在拒絕清單上。
+- **信件內容和附件存放在本機**，在您資料資料夾的任務和 Mission 資料夾裡。附件是程式自己從原始郵件內容取出的。
+- **不會送到其他任何地方。** 程式沒有遙測、使用分析或更新檢查。
+- **建置和執行不同：** `dotnet build` 會下載 NuGet 套件，而 .NET SDK 和 Avalonia 的建置工具會傳送匿名的建置遙測，除非您設定
+  `DOTNET_CLI_TELEMETRY_OPTOUT=1` 和 `AVALONIA_TELEMETRY_OPTOUT=1`。
+
+「收信」和「收工記錄」會使用您 Claude Code 方案的用量；每封信建立 Mission 資料夾約需半分鐘到一分鐘。
+
+## 已知限制
+
+- **只支援 Windows。** 工作階段在 Windows Terminal 裡開啟；不支援其他終端機和其他作業系統。
+- **只在一種環境測試過。** 開發和測試都在 Windows 11 加 PowerShell 7 上進行。Windows 10，以及沒有 PowerShell 7、只用
+  Windows PowerShell 執行工作階段的情況，都還沒有實際使用過。
+- **Codex 和 Antigravity 的指令取自它們的 `--help`。** 重新開啟用 `codex resume <id>` 和 `agy --conversation <id>`，開工用
+  `codex "<提示>"` 和 `agy -i "<提示>"`，依照它們說明裡的寫法。這些工具的其他版本可能不同。
+- **「開工」需要路徑裡沒有空白、引號或分號的資料資料夾。** 初次設定遇到這種資料夾會提出警告。
+- **這是第一個公開版本。** 難免有粗糙的地方，歡迎回報 issue。
+
+## 開發
+
+```
+src/AgentBoard.Core         資料格式、代理工具（providers）、收工紀錄、收信、Mission 資料夾、開啟規劃；沒有 UI
+src/AgentBoard.App          Avalonia 12 桌面程式：views、view models、字串檔
+                            （Assets/strings.en.json、strings.zh-TW.json）、提示詞與範本（Prompts/<語言>）、範例檔（Samples）
+tests/AgentBoard.Tests      兩者的 xUnit 測試
+demo/data                   虛構的示範資料資料夾
+docs                        設定說明與截圖
+```
+
+用 `dotnet test -c Release` 執行測試。測試不呼叫模型，也不開任何視窗。少數測試要用環境變數明確開啟，否則會略過：
+
+| 變數 | 開啟什麼 | 需要什麼 |
+|---|---|---|
+| `AGENTBOARD_SCRIPTS_DIR` | 比對這個 C# 版本與原本 PowerShell session-manager 腳本的一致性測試 | 放那些腳本的資料夾（`tasks.ps1`、`start-task.ps1`…，不在這個 repository 裡），以及 PATH 上的 `pwsh` |
+| `AGENTBOARD_LIVE_ROOT` | `AGENTBOARD_LIVE_SAVE` 和 `AGENTBOARD_LIVE_MAIL` 用的資料資料夾 | 系統暫存資料夾底下的一個暫用資料夾，裡面要有 `.agentboard-live-test-root` 檔案、內容為 `scratch copy: live tests may write here`；它不能看起來像 checkout（沒有 `src`、`publish`、`.sln` 或 `.lnk`），也不能是 `app-config.json` 裡的資料資料夾 |
+| `AGENTBOARD_LIVE_SAVE=1` | 對目前開著的工作階段做一次真的收工記錄和摘要 | `AGENTBOARD_LIVE_ROOT`、已登入的 Claude Code；會用掉 Claude 用量 |
+| `AGENTBOARD_LIVE_MAIL=1` | 真的搜尋並分類信件（唯讀） | `AGENTBOARD_LIVE_ROOT`、Gmail 連接器、該資料夾 `settings.json` 裡的搜尋條件；會用掉 Claude 用量 |
+| `AGENTBOARD_LIVE_LIST=1` | 唯讀統計這台電腦上 Codex 和 agy 的工作階段數 | 不需其他東西 |
+| `AGENTBOARD_TEST_TEMP` | 測試建立暫用資料夾的位置 | 預設：`%TEMP%\AgentBoard.Tests` |
+
+**測試絕不開啟終端機。** 它們用試跑的啟動器，只描述 `wt` 指令。Windows Terminal 的所有視窗都在同一個行程裡，而一個在其餘
+分割還沒套用完就結束的窗格曾讓它當掉，所有開著的工作階段一起關閉。新的測試也請維持這個原則；試用程式時請加 `--dry-run`。
+
+從建置結果執行程式時，請把 `AGENTBOARD_PROFILE_DIR` 設成一個暫用資料夾，這樣就不會讀到或改到您真正的 `app-config.json`。命令列也有
+截圖與檢查用的選項（`--screenshot <png>`、`--tab`、`--select`、`--section`、`--theme`、`--size`、`--mail-state`、
+`--self-test`），見 [AppOptions.cs](src/AgentBoard.App/AppOptions.cs)。`docs/images` 裡的截圖就是這樣在畫面外、
+用示範資料拍的。
+
+發佈用的執行檔請從 CI 建置取得，因為本機建置會把本機的原始碼路徑寫進 `.dll` 和 `.pdb` 檔（CI 建置設定了
+`ContinuousIntegrationBuild`，見 [Directory.Build.props](Directory.Build.props)）。
+
+## 參與貢獻
+
+歡迎 issue 和 pull request。較大的修改請先開 issue 討論。請讓 `dotnet test` 保持全部通過，並為修改的部分加上測試。介面上的
+每段文字都放在兩個字串檔裡、使用相同的 key（`.cs` 和 `.axaml` 裡不放介面文字），提示詞也要有兩種語言。不要提交您自己的資料
+資料夾；`.gitignore` 已排除常見的檔名。
+
+## 授權
+
+MIT，見 [LICENSE](LICENSE)。

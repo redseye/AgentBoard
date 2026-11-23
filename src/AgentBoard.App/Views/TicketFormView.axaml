@@ -1,0 +1,36 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AgentBoard.App.ViewModels"
+             xmlns:l="using:AgentBoard.App"
+             x:Class="AgentBoard.App.Views.TicketFormView"
+             x:DataType="vm:TicketFormViewModel">
+  <!-- Ticket numbers: the pattern, an example and a live test; the setup wizard's step and Settings > Mail. -->
+  <StackPanel Spacing="12">
+    <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr setup.ticket.intro}"/>
+    <Grid RowDefinitions="Auto,Auto,Auto">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="Auto" MinWidth="110"/>
+        <ColumnDefinition Width="*"/>
+      </Grid.ColumnDefinitions>
+      <TextBlock Grid.Row="0" Classes="caption" Text="{l:Tr setup.ticket.pattern}" Margin="0,8,12,0" VerticalAlignment="Top"/>
+      <StackPanel Grid.Row="0" Grid.Column="1" Spacing="3" Margin="0,0,0,12">
+        <TextBox Text="{Binding Pattern}" Classes.invalid="{Binding Invalid}" FontFamily="{DynamicResource MonoFont}" PlaceholderText="{l:Tr setup.ticket.patternPlaceholder}"/>
+        <TextBlock Classes="error" TextWrapping="Wrap" Text="{Binding Text}" IsVisible="{Binding Invalid}"/>
+      </StackPanel>
+      <TextBlock Grid.Row="1" Classes="caption" Text="{l:Tr setup.ticket.example}" Margin="0,8,12,0" VerticalAlignment="Top"/>
+      <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding Example}" FontFamily="{DynamicResource MonoFont}" Width="260" HorizontalAlignment="Left"
+               Margin="0,0,0,12" PlaceholderText="{l:Tr setup.ticket.examplePlaceholder}"/>
+      <TextBlock Grid.Row="2" Classes="caption" Text="{l:Tr setup.ticket.test}" Margin="0,8,12,0" VerticalAlignment="Top"/>
+      <StackPanel Grid.Row="2" Grid.Column="1" Spacing="6">
+        <TextBox Text="{Binding Test}" PlaceholderText="{l:Tr setup.ticket.testPlaceholder}"/>
+        <Border Classes="pill running" IsVisible="{Binding Matched}">
+          <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse/><TextBlock Text="{Binding Text}"/></StackPanel>
+        </Border>
+        <Border Classes="pill warn" IsVisible="{Binding NoMatch}">
+          <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse/><TextBlock Text="{Binding Text}"/></StackPanel>
+        </Border>
+        <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Text}" IsVisible="{Binding ShowsHint}"/>
+      </StackPanel>
+    </Grid>
+  </StackPanel>
+</UserControl>

@@ -1,0 +1,32 @@
+{
+  "id": "TK-10362",
+  "status": "done",
+  "source": "mail",
+  "ticket": "TK-10362",
+  "title": "Nightly import: retry a failed file once before alerting",
+  "category": "BATCH",
+  "brand": "INI",
+  "cwd": "C:\\Work\\batch",
+  "mail": {
+    "threadId": "19a0b27e5c3d8f14",
+    "subject": "TK-10362 Too many import alerts at night",
+    "from": "finance@example.com",
+    "date": "2026-11-11",
+    "summary": "The night shift gets an alert for every import file that fails, even when the next attempt a minute later works."
+  },
+  "session": {
+    "sessionId": "6d3a1f85-2e9b-4c40-8f17-c9b5e0a4d263",
+    "name": "import-retry",
+    "lastActivity": "2026-11-18 10:57",
+    "statusAtRecord": "idle",
+    "transcript": "",
+    "tool": "claude"
+  },
+  "progress": "A failed file is retried once after 60 seconds; only a second failure raises the alert. Covered by tests and running in production since Monday.",
+  "next": "Nothing left.",
+  "lastPrompt": "Add the retry delay to the job settings document.",
+  "createdAt": "2026-11-11 08:40",
+  "updatedAt": "2026-11-18 11:25",
+  "recordedAt": "2026-11-17 18:20",
+  "cwdCandidates": ["C:\\Work\\batch"]
+}

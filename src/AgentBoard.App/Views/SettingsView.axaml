@@ -1,0 +1,446 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AgentBoard.App.ViewModels"
+             xmlns:ctl="using:AgentBoard.App.Controls"
+             xmlns:views="using:AgentBoard.App.Views"
+             xmlns:l="using:AgentBoard.App"
+             x:Class="AgentBoard.App.Views.SettingsView"
+             x:DataType="vm:MainViewModel">
+  <!-- The settings page: one Save for every section; unsaved changes show next to it and leaving the page asks. -->
+  <Grid Margin="{DynamicResource PagePadding}" RowDefinitions="Auto,Auto,*">
+    <Grid Grid.Row="0" ColumnDefinitions="*,Auto,Auto" Margin="0,0,0,12">
+      <StackPanel VerticalAlignment="Center">
+        <TextBlock Classes="pageTitle" Text="{l:Tr ui.settings.title}"/>
+        <TextBlock Classes="subtitle" Text="{l:Tr ui.settings.subtitle}"/>
+      </StackPanel>
+      <Border Grid.Column="1" Classes="pill warn" IsVisible="{Binding IsSettingsDirty}" Margin="0,0,12,0" VerticalAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse/><TextBlock Text="{l:Tr ui.settings.unsaved}"/></StackPanel>
+      </Border>
+      <Button Grid.Column="2" Classes="primary" Content="{l:Tr ui.settings.save}" Command="{Binding SaveSettingsCommand}" VerticalAlignment="Center"/>
+    </Grid>
+
+    <!-- Sections, and a quiet caption with the file the section saves to (its full path in the tooltip) -->
+    <StackPanel Grid.Row="1" Spacing="6" Margin="0,0,0,14">
+      <Border HorizontalAlignment="Left" Background="{DynamicResource SurfaceSunkenBrush}" BorderBrush="{DynamicResource BorderBrush}"
+              BorderThickness="1" CornerRadius="{DynamicResource RadiusMedium}" Padding="2">
+        <StackPanel Orientation="Horizontal" Spacing="2">
+          <RadioButton Classes="segment" GroupName="SettingsSection" Content="{l:Tr ui.settings.section.general}" IsChecked="{Binding IsGeneralSection}"/>
+          <RadioButton Classes="segment" GroupName="SettingsSection" Content="{l:Tr ui.settings.section.start}" IsChecked="{Binding IsStartSection}"/>
+          <RadioButton Classes="segment" GroupName="SettingsSection" Content="{l:Tr ui.settings.section.tools}" IsChecked="{Binding IsToolsSection}"/>
+          <RadioButton Classes="segment" GroupName="SettingsSection" Content="{l:Tr ui.settings.section.mail}" IsChecked="{Binding IsMailSection}"/>
+          <RadioButton Classes="segment" GroupName="SettingsSection" Content="{l:Tr ui.settings.section.categories}" IsChecked="{Binding IsCategoriesSection}"/>
+        </StackPanel>
+      </Border>
+      <TextBlock Classes="caption" HorizontalAlignment="Left" Foreground="{DynamicResource TextTertiaryBrush}" Text="{Binding SectionFileCaption}"
+                 ToolTip.Tip="{Binding SectionFileTip}"/>
+    </StackPanel>
+
+    <ScrollViewer Grid.Row="2" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+      <Panel Margin="0,0,14,8">
+
+        <!-- ======================= General ======================= -->
+        <StackPanel Spacing="12" IsVisible="{Binding IsGeneralSection}" MaxWidth="900" HorizontalAlignment="Left">
+          <!-- UI language (per user, in app-config.json; applies on the next start) -->
+          <Border Classes="card" Padding="{DynamicResource CardPadding}">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{l:Tr ui.settings.languageTitle}" FontSize="15" FontWeight="SemiBold"/>
+              <ComboBox MinWidth="220" HorizontalAlignment="Left" ItemsSource="{Binding LanguageChoices}" SelectedItem="{Binding SelectedLanguage}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:Choice">
+                    <TextBlock Text="{Binding Label}"/>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr ui.settings.languageHint}"/>
+            </StackPanel>
+          </Border>
+          <!-- The data folder: open it, or name another one for the next start (per-user app-config.json) -->
+          <Border Classes="card" Padding="{DynamicResource CardPadding}">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{l:Tr ui.settings.general.dataTitle}" FontSize="15" FontWeight="SemiBold"/>
+              <TextBlock Text="{Binding RootPath}" FontFamily="{DynamicResource MonoFont}" TextWrapping="Wrap"/>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Command="{Binding OpenDataFolderCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="16" Height="16"/>
+                    <TextBlock Text="{l:Tr ui.settings.general.open}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+                <Button Content="{l:Tr ui.settings.general.change}" Command="{Binding ChangeDataFolderCommand}"/>
+              </StackPanel>
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr ui.settings.general.dataHint}"/>
+              <StackPanel Orientation="Horizontal" Spacing="6" IsVisible="{Binding HasNextDataRoot}">
+                <TextBlock Classes="caption" Text="{l:Tr ui.settings.general.next}"/>
+                <TextBlock Classes="caption" Text="{Binding NextDataRoot}" FontFamily="{DynamicResource MonoFont}"/>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          <!-- Where things are stored: the three files with their purpose and path, the folders, and common wishes -->
+          <Border Classes="card" Padding="{DynamicResource CardPadding}">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{l:Tr ui.settings.where.title}" FontSize="15" FontWeight="SemiBold"/>
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr ui.settings.where.intro}"/>
+              <Grid ColumnDefinitions="170,*" RowDefinitions="Auto,Auto,Auto">
+                <TextBlock Grid.Row="0" Text="{Binding UserConfigFileName}" FontFamily="{DynamicResource MonoFont}" FontWeight="SemiBold" Margin="0,0,12,10"/>
+                <StackPanel Grid.Row="0" Grid.Column="1" Spacing="2" Margin="0,0,0,10">
+                  <TextBlock TextWrapping="Wrap" Text="{l:Tr ui.settings.where.userConfig}"/>
+                  <TextBlock Classes="caption" FontFamily="{DynamicResource MonoFont}" Text="{Binding UserConfigPath}" TextTrimming="LeadingCharacterEllipsis"
+                             ToolTip.Tip="{Binding UserConfigPath}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </StackPanel>
+                <TextBlock Grid.Row="1" Text="{Binding SettingsFileName}" FontFamily="{DynamicResource MonoFont}" FontWeight="SemiBold" Margin="0,0,12,10"/>
+                <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2" Margin="0,0,0,10">
+                  <TextBlock TextWrapping="Wrap" Text="{l:Tr ui.settings.where.settings}"/>
+                  <TextBlock Classes="caption" FontFamily="{DynamicResource MonoFont}" Text="{Binding SettingsPath}" TextTrimming="LeadingCharacterEllipsis"
+                             ToolTip.Tip="{Binding SettingsPath}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                </StackPanel>
+                <TextBlock Grid.Row="2" Text="{Binding RulesFileName}" FontFamily="{DynamicResource MonoFont}" FontWeight="SemiBold" Margin="0,0,12,0"/>
+                <StackPanel Grid.Row="2" Grid.Column="1" Spacing="2">
+                  <TextBlock TextWrapping="Wrap" Text="{l:Tr ui.settings.where.rules}"/>
+                  <TextBlock Classes="caption" FontFamily="{DynamicResource MonoFont}" Text="{Binding RulesPath}" TextTrimming="LeadingCharacterEllipsis"
+                             ToolTip.Tip="{Binding RulesPath}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                  <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding LegacyRulesText}" IsVisible="{Binding LegacyRulesIgnored}"/>
+                </StackPanel>
+              </Grid>
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding RuleOfThumb}"/>
+              <StackPanel Orientation="Horizontal" Spacing="8">
+                <Button Command="{Binding OpenDataFolderCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="16" Height="16"/>
+                    <TextBlock Text="{l:Tr ui.settings.where.openData}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+                <Button Command="{Binding OpenProfileFolderCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="16" Height="16"/>
+                    <TextBlock Text="{l:Tr ui.settings.where.openProfile}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+              <TextBlock Text="{l:Tr ui.settings.where.wantTitle}" FontWeight="SemiBold" Margin="0,6,0,0"/>
+              <ItemsControl ItemsSource="{Binding StorageHelp}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:HelpItem">
+                    <StackPanel Spacing="2" Margin="0,0,0,8">
+                      <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                      <TextBlock Classes="caption" TextWrapping="Wrap" Text="{Binding Text}"/>
+                    </StackPanel>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+            </StackPanel>
+          </Border>
+          <!-- Setup again: the same steps from the current values; only what is changed there is written -->
+          <Border Classes="card" Padding="{DynamicResource CardPadding}">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{l:Tr setup.rerunTitle}" FontSize="15" FontWeight="SemiBold"/>
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr setup.rerunHint}"/>
+              <Button HorizontalAlignment="Left" Content="{l:Tr setup.rerun}" Command="{Binding RunSetupCommand}"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- ======================= Starting work ======================= -->
+        <StackPanel Spacing="12" IsVisible="{Binding IsStartSection}" MaxWidth="900" HorizontalAlignment="Left">
+          <!-- Whether a started session gets the brief as its first prompt (autoStartBrief; off by default) -->
+          <Border Classes="card" Padding="{DynamicResource CardPadding}">
+            <Grid ColumnDefinitions="Auto,*,Auto">
+              <Border Width="34" Height="34" CornerRadius="{DynamicResource RadiusMedium}" Background="{DynamicResource AccentSubtleBrush}" VerticalAlignment="Top">
+                <ctl:Icon Data="{DynamicResource Icon.Play}" Width="18" Height="18" Foreground="{DynamicResource AccentTextBrush}"
+                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+              </Border>
+              <StackPanel Grid.Column="1" Margin="12,0,20,0" Spacing="4">
+                <TextBlock Text="{l:Tr ui.settings.autoStartTitle}" FontSize="15" FontWeight="SemiBold"/>
+                <TextBlock Classes="caption" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Text="{l:Tr ui.settings.autoStartOff}"/>
+                <TextBlock Classes="caption" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}" Text="{l:Tr ui.settings.autoStartOn}"/>
+              </StackPanel>
+              <ToggleSwitch Grid.Column="2" IsChecked="{Binding AutoStartBrief}" OnContent="" OffContent="" VerticalAlignment="Top"
+                            ToolTip.Tip="{l:Tr ui.settings.appliesOnSave}"/>
+            </Grid>
+          </Border>
+          <Border Classes="card" Padding="{DynamicResource CardPadding}">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{l:Tr ui.settings.defaultToolTitle}" FontSize="15" FontWeight="SemiBold"/>
+              <ComboBox MinWidth="220" HorizontalAlignment="Left" ItemsSource="{Binding DefaultToolChoices}" SelectedItem="{Binding DefaultTool}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ToolChoice">
+                    <TextBlock Text="{Binding Name}"/>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr ui.settings.defaultToolHint}"/>
+            </StackPanel>
+          </Border>
+          <!-- The terminal check and the PowerShell that runs the panes (the setup wizard's terminal step uses the same control) -->
+          <StackPanel Spacing="8">
+            <TextBlock Text="{l:Tr setup.steps.terminal}" FontSize="15" FontWeight="SemiBold"/>
+            <views:TerminalStatusView DataContext="{Binding Terminal}"/>
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr ui.settings.shellHint}"/>
+          </StackPanel>
+        </StackPanel>
+
+        <!-- ======================= Tools ======================= -->
+        <StackPanel Spacing="12" IsVisible="{Binding IsToolsSection}">
+          <!-- Claude Code found and signed in (the setup wizard's Claude Code step uses the same control) -->
+          <StackPanel Spacing="8" MaxWidth="894" HorizontalAlignment="Left">
+            <TextBlock Text="{l:Tr setup.steps.claude}" FontSize="15" FontWeight="SemiBold"/>
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr setup.claude.intro}"/>
+            <views:ClaudeStatusView DataContext="{Binding ClaudeStatus}"/>
+          </StackPanel>
+          <TextBlock Classes="caption" TextWrapping="Wrap" MaxWidth="894" HorizontalAlignment="Left" Text="{l:Tr ui.settings.toolsHint}"/>
+          <ItemsControl ItemsSource="{Binding ToolRows}">
+            <ItemsControl.ItemsPanel>
+              <ItemsPanelTemplate>
+                <WrapPanel Orientation="Horizontal"/>
+              </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+              <DataTemplate x:DataType="vm:ToolRow">
+                <Border Classes="card" Width="440" Margin="0,0,14,14" Padding="{DynamicResource CardPadding}">
+                  <StackPanel Spacing="12">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <Border Classes="tag" Width="34" Height="34" Padding="0" CornerRadius="{DynamicResource RadiusMedium}" VerticalAlignment="Center"
+                              Classes.claude="{Binding IsClaude}" Classes.codex="{Binding IsCodex}" Classes.agy="{Binding IsAgy}" Classes.opencode="{Binding IsOpenCode}">
+                        <ctl:Icon Data="{DynamicResource Icon.Terminal}" Width="20" Height="20" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Border>
+                      <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Spacing="3">
+                        <TextBlock Text="{Binding DisplayName}" FontSize="15" FontWeight="SemiBold"/>
+                        <Panel HorizontalAlignment="Left">
+                          <Border Classes="pill running" IsVisible="{Binding Detected}">
+                            <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse/><TextBlock Text="{l:Tr ui.settings.detected}"/></StackPanel>
+                          </Border>
+                          <Border Classes="pill" IsVisible="{Binding !Detected}">
+                            <StackPanel Orientation="Horizontal" Spacing="6"><Ellipse/><TextBlock Text="{l:Tr ui.settings.notDetected}"/></StackPanel>
+                          </Border>
+                        </Panel>
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" IsEnabled="{Binding Detected}" OnContent="" OffContent=""
+                                    VerticalAlignment="Center" ToolTip.Tip="{l:Tr ui.settings.enableTip}"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="96,*" RowDefinitions="Auto,Auto,Auto,Auto">
+                      <TextBlock Grid.Row="0" Classes="caption" Text="{l:Tr ui.settings.foundAt}" Margin="0,2,8,8"/>
+                      <TextBlock Grid.Row="0" Grid.Column="1" Classes="caption" Text="{Binding ProfilePath}" TextTrimming="LeadingCharacterEllipsis" ToolTip.Tip="{Binding ProfilePath}" Margin="0,2,0,8"
+                                 Foreground="{DynamicResource TextSecondaryBrush}"/>
+                      <TextBlock Grid.Row="1" Classes="caption" Text="{l:Tr ui.settings.executable}" Margin="0,0,8,10"/>
+                      <TextBlock Grid.Row="1" Grid.Column="1" Classes="caption" Text="{Binding PathText}" TextTrimming="LeadingCharacterEllipsis" ToolTip.Tip="{Binding PathText}" Margin="0,0,0,10"
+                                 Foreground="{DynamicResource TextSecondaryBrush}"/>
+                      <TextBlock Grid.Row="2" Classes="caption" Text="{l:Tr ui.settings.customPath}" Margin="0,8,8,8"/>
+                      <StackPanel Grid.Row="2" Grid.Column="1" Spacing="3" Margin="0,0,0,8">
+                        <TextBox Text="{Binding Executable}" Classes.invalid="{Binding HasExecutableError}" PlaceholderText="{l:Tr ui.settings.customPathPlaceholder}"/>
+                        <TextBlock Classes="error" Text="{Binding ExecutableError}" IsVisible="{Binding HasExecutableError}"/>
+                        <TextBlock Classes="caption" Text="{Binding OverrideText}" IsVisible="{Binding HasOverrideText}" TextWrapping="Wrap"/>
+                      </StackPanel>
+                      <TextBlock Grid.Row="3" Classes="caption" Text="{l:Tr ui.settings.extraArgs}" Margin="0,8,8,0"/>
+                      <StackPanel Grid.Row="3" Grid.Column="1" Spacing="3">
+                        <TextBox Text="{Binding ExtraArguments}" Classes.invalid="{Binding HasArgumentsError}" PlaceholderText="{l:Tr ui.settings.extraArgsPlaceholder}"/>
+                        <TextBlock Classes="error" Text="{Binding ArgumentsError}" IsVisible="{Binding HasArgumentsError}"/>
+                      </StackPanel>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding Capabilities}">
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <WrapPanel Orientation="Horizontal"/>
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate x:DataType="vm:CapabilityItem">
+                          <StackPanel Orientation="Horizontal" Spacing="5" Margin="0,0,14,6">
+                            <ctl:Icon Classes="yes" Data="{DynamicResource Icon.Check}" Width="15" Height="15" IsVisible="{Binding Supported}"/>
+                            <ctl:Icon Classes="no" Data="{DynamicResource Icon.Cross}" Width="15" Height="15" IsVisible="{Binding Missing}"/>
+                            <ctl:Icon Classes="no" Data="{DynamicResource Icon.Dash}" Width="15" Height="15" IsVisible="{Binding NotApplicable}"/>
+                            <TextBlock Classes="caption" Text="{Binding Text}" VerticalAlignment="Center"/>
+                          </StackPanel>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <Border IsVisible="{Binding HasNote}" Background="{DynamicResource SurfaceSunkenBrush}" CornerRadius="{DynamicResource RadiusMedium}" Padding="10,8">
+                      <TextBlock Classes="caption" Text="{Binding NoteText}" TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    </Border>
+                  </StackPanel>
+                </Border>
+              </DataTemplate>
+            </ItemsControl.ItemTemplate>
+          </ItemsControl>
+        </StackPanel>
+
+        <!-- ======================= Mail ======================= -->
+        <StackPanel Spacing="12" IsVisible="{Binding IsMailSection}" MaxWidth="900" HorizontalAlignment="Left">
+          <!-- The switch, the connector check and what is searched (the setup wizard's mail step uses the same control) -->
+          <views:MailFormView DataContext="{Binding Mail}"/>
+          <!-- Ticket numbers (the setup wizard's ticket step uses the same control) -->
+          <Border Classes="card" Padding="{DynamicResource CardPadding}">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{l:Tr ui.settings.mail.ticketTitle}" FontSize="15" FontWeight="SemiBold"/>
+              <views:TicketFormView DataContext="{Binding Ticket}"/>
+            </StackPanel>
+          </Border>
+        </StackPanel>
+
+        <!-- ======================= Categories ======================= -->
+        <StackPanel Spacing="12" IsVisible="{Binding IsCategoriesSection}">
+          <TextBlock Classes="caption" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left" Text="{l:Tr ui.settings.cat.hint}"/>
+          <!-- A rules file that cannot be read: the section stays read-only and is never saved over -->
+          <Border Classes="banner" MaxWidth="900" HorizontalAlignment="Left" IsVisible="{Binding Categories.HasLoadError}">
+            <TextBlock TextWrapping="Wrap" Text="{Binding CategoriesUnreadableText}"/>
+          </Border>
+          <TextBlock Classes="error" TextWrapping="Wrap" MaxWidth="900" HorizontalAlignment="Left" Text="{Binding Categories.ProblemText}" IsVisible="{Binding Categories.HasProblem}"/>
+          <StackPanel Spacing="12" IsEnabled="{Binding Categories.CanEdit}">
+          <Grid ColumnDefinitions="240,*" MaxWidth="1040" HorizontalAlignment="Left">
+            <!-- The ordered list -->
+            <Border Classes="card" Padding="10" Margin="0,0,12,0" VerticalAlignment="Top">
+              <StackPanel Spacing="8">
+                <TextBlock Text="{l:Tr ui.settings.cat.listTitle}" FontSize="15" FontWeight="SemiBold" Margin="4,0,0,0"/>
+                <ListBox Classes="board" ItemsSource="{Binding Categories.Categories}" SelectedItem="{Binding Categories.Selected}" MinHeight="120">
+                  <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:CategoryItem">
+                      <TextBlock Text="{Binding Name}" Margin="6,6" TextTrimming="CharacterEllipsis"/>
+                    </DataTemplate>
+                  </ListBox.ItemTemplate>
+                </ListBox>
+                <TextBlock Classes="caption" Text="{l:Tr ui.settings.cat.none}" IsVisible="{Binding !Categories.HasCategories}" TextWrapping="Wrap" Margin="4,0"/>
+                <StackPanel Orientation="Horizontal" Spacing="4" IsVisible="{Binding Categories.HasSelection}">
+                  <Button Classes="ghost" Command="{Binding Categories.MoveCategoryUpCommand}" ToolTip.Tip="{l:Tr ui.settings.cat.up}">
+                    <ctl:Icon Data="{DynamicResource Icon.Up}" Width="16" Height="16"/>
+                  </Button>
+                  <Button Classes="ghost" Command="{Binding Categories.MoveCategoryDownCommand}" ToolTip.Tip="{l:Tr ui.settings.cat.down}">
+                    <ctl:Icon Data="{DynamicResource Icon.Down}" Width="16" Height="16"/>
+                  </Button>
+                  <Button Classes="ghost" Command="{Binding Categories.RemoveCategoryCommand}" ToolTip.Tip="{l:Tr ui.settings.cat.remove}">
+                    <ctl:Icon Data="{DynamicResource Icon.Remove}" Width="16" Height="16"/>
+                  </Button>
+                </StackPanel>
+                <Grid ColumnDefinitions="*,Auto">
+                  <TextBox Text="{Binding Categories.NewCategoryName}" PlaceholderText="{l:Tr ui.settings.cat.newPlaceholder}"/>
+                  <Button Grid.Column="1" Margin="6,0,0,0" Command="{Binding Categories.AddCategoryCommand}" ToolTip.Tip="{l:Tr ui.settings.cat.add}">
+                    <ctl:Icon Data="{DynamicResource Icon.Add}" Width="16" Height="16"/>
+                  </Button>
+                </Grid>
+              </StackPanel>
+            </Border>
+            <!-- The selected category -->
+            <Border Grid.Column="1" Classes="card" Padding="{DynamicResource CardPadding}" VerticalAlignment="Top" IsVisible="{Binding Categories.HasSelection}">
+              <ContentControl Content="{Binding Categories.Selected}">
+                <ContentControl.ContentTemplate>
+                  <DataTemplate x:DataType="vm:CategoryItem">
+                    <StackPanel Spacing="10">
+                      <Grid ColumnDefinitions="110,*" RowDefinitions="Auto,Auto">
+                        <TextBlock Classes="caption" Text="{l:Tr ui.settings.cat.name}" Margin="0,8,12,0" VerticalAlignment="Top"/>
+                        <TextBox Grid.Column="1" Text="{Binding Name}" FontFamily="{DynamicResource MonoFont}" Width="260" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+                        <TextBlock Grid.Row="1" Classes="caption" Text="{l:Tr ui.settings.cat.description}" Margin="0,8,12,0" VerticalAlignment="Top"/>
+                        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="3">
+                          <TextBox Text="{Binding Description}" TextWrapping="Wrap" AcceptsReturn="False" MinHeight="58" PlaceholderText="{l:Tr ui.settings.cat.descriptionPlaceholder}"/>
+                          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr ui.settings.cat.descriptionHint}"/>
+                        </StackPanel>
+                      </Grid>
+                      <TextBlock Text="{l:Tr ui.settings.cat.folders}" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                      <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr ui.settings.cat.foldersHint}"/>
+                      <ItemsControl ItemsSource="{Binding Folders}">
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate x:DataType="vm:FolderItem">
+                            <Grid ColumnDefinitions="120,*,Auto,Auto,Auto,Auto" Margin="0,0,0,6">
+                              <TextBox Text="{Binding Key}" FontFamily="{DynamicResource MonoFont}" Margin="0,0,6,0"/>
+                              <TextBox Grid.Column="1" Text="{Binding Path}" Margin="0,0,6,0"/>
+                              <Button Grid.Column="2" Classes="ghost" Command="{Binding BrowseCommand}" ToolTip.Tip="{l:Tr ui.common.browseTip}">
+                                <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="16" Height="16"/>
+                              </Button>
+                              <Button Grid.Column="3" Classes="ghost" Command="{Binding MoveUpCommand}" ToolTip.Tip="{l:Tr ui.settings.cat.up}">
+                                <ctl:Icon Data="{DynamicResource Icon.Up}" Width="16" Height="16"/>
+                              </Button>
+                              <Button Grid.Column="4" Classes="ghost" Command="{Binding MoveDownCommand}" ToolTip.Tip="{l:Tr ui.settings.cat.down}">
+                                <ctl:Icon Data="{DynamicResource Icon.Down}" Width="16" Height="16"/>
+                              </Button>
+                              <Button Grid.Column="5" Classes="ghost" Command="{Binding RemoveCommand}" ToolTip.Tip="{l:Tr ui.settings.cat.removeFolder}">
+                                <ctl:Icon Data="{DynamicResource Icon.Remove}" Width="16" Height="16"/>
+                              </Button>
+                            </Grid>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                      <Grid ColumnDefinitions="120,*,Auto,Auto">
+                        <TextBox Text="{Binding NewFolderLabel}" FontFamily="{DynamicResource MonoFont}" Margin="0,0,6,0" PlaceholderText="{l:Tr ui.settings.cat.folderLabel}"/>
+                        <TextBox Grid.Column="1" Text="{Binding NewFolderPath}" Margin="0,0,6,0" PlaceholderText="{l:Tr ui.settings.cat.folderPath}"/>
+                        <Button Grid.Column="2" Classes="ghost" Command="{Binding BrowseNewFolderCommand}" ToolTip.Tip="{l:Tr ui.common.browseTip}">
+                          <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="16" Height="16"/>
+                        </Button>
+                        <Button Grid.Column="3" Command="{Binding AddFolderCommand}" Margin="6,0,0,0">
+                          <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ctl:Icon Data="{DynamicResource Icon.Add}" Width="16" Height="16"/>
+                            <TextBlock Text="{l:Tr ui.settings.cat.addFolder}" VerticalAlignment="Center"/>
+                          </StackPanel>
+                        </Button>
+                      </Grid>
+                      <!-- Which folders apply to which brand ("*": any other brand or none); only when brands exist -->
+                      <StackPanel Spacing="6" IsVisible="{Binding ShowMapping}" Margin="0,8,0,0">
+                        <TextBlock Text="{l:Tr ui.settings.cat.mapping}" FontWeight="SemiBold"/>
+                        <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr ui.settings.cat.mappingHint}"/>
+                        <ItemsControl ItemsSource="{Binding Mapping}">
+                          <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="vm:MappingRowItem">
+                              <Grid ColumnDefinitions="150,*" Margin="0,0,0,4">
+                                <TextBlock Text="{Binding Label}" FontFamily="{DynamicResource MonoFont}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                <ItemsControl Grid.Column="1" ItemsSource="{Binding Cells}">
+                                  <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                      <WrapPanel Orientation="Horizontal"/>
+                                    </ItemsPanelTemplate>
+                                  </ItemsControl.ItemsPanel>
+                                  <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:MappingCell">
+                                      <CheckBox IsChecked="{Binding IsChecked}" Content="{Binding FolderKey}" Margin="0,0,14,0"/>
+                                    </DataTemplate>
+                                  </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                              </Grid>
+                            </DataTemplate>
+                          </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                      </StackPanel>
+                    </StackPanel>
+                  </DataTemplate>
+                </ContentControl.ContentTemplate>
+              </ContentControl>
+            </Border>
+          </Grid>
+          <!-- Brands: code, name, aliases (one field: the classifier's list and the brand lookup) and description -->
+          <Border Classes="card" Padding="{DynamicResource CardPadding}" MaxWidth="1040" HorizontalAlignment="Left">
+            <StackPanel Spacing="10">
+              <TextBlock Text="{l:Tr ui.settings.cat.brandsTitle}" FontSize="15" FontWeight="SemiBold"/>
+              <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr ui.settings.cat.brandsHint}"/>
+              <Grid ColumnDefinitions="80,160,*,*,40" IsVisible="{Binding Categories.HasBrands}">
+                <TextBlock Classes="caption" Text="{l:Tr ui.settings.cat.brandCode}"/>
+                <TextBlock Grid.Column="1" Classes="caption" Text="{l:Tr ui.settings.cat.brandName}"/>
+                <TextBlock Grid.Column="2" Classes="caption" Text="{l:Tr ui.settings.cat.brandAliases}"/>
+                <TextBlock Grid.Column="3" Classes="caption" Text="{l:Tr ui.settings.cat.brandDescription}"/>
+              </Grid>
+              <ItemsControl ItemsSource="{Binding Categories.Brands}">
+                <ItemsControl.ItemTemplate>
+                  <DataTemplate x:DataType="vm:BrandItem">
+                    <Grid ColumnDefinitions="80,160,*,*,40" Margin="0,0,0,6">
+                      <TextBlock Text="{Binding Code}" FontFamily="{DynamicResource MonoFont}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                      <TextBox Grid.Column="1" Text="{Binding Name}" Margin="0,0,6,0"/>
+                      <TextBox Grid.Column="2" Text="{Binding Aliases}" Margin="0,0,6,0"/>
+                      <TextBox Grid.Column="3" Text="{Binding Description}" Margin="0,0,6,0"/>
+                      <Button Grid.Column="4" Classes="ghost" Command="{Binding $parent[ItemsControl].((vm:MainViewModel)DataContext).Categories.RemoveBrandCommand}"
+                              CommandParameter="{Binding}" ToolTip.Tip="{l:Tr ui.settings.cat.removeBrand}">
+                        <ctl:Icon Data="{DynamicResource Icon.Remove}" Width="16" Height="16"/>
+                      </Button>
+                    </Grid>
+                  </DataTemplate>
+                </ItemsControl.ItemTemplate>
+              </ItemsControl>
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <TextBox Text="{Binding Categories.NewBrandCode}" Width="160" FontFamily="{DynamicResource MonoFont}" PlaceholderText="{l:Tr ui.settings.cat.newBrandPlaceholder}"/>
+                <Button Command="{Binding Categories.AddBrandCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ctl:Icon Data="{DynamicResource Icon.Add}" Width="16" Height="16"/>
+                    <TextBlock Text="{l:Tr ui.settings.cat.addBrand}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+              </StackPanel>
+            </StackPanel>
+          </Border>
+          </StackPanel>
+        </StackPanel>
+      </Panel>
+    </ScrollViewer>
+  </Grid>
+</UserControl>

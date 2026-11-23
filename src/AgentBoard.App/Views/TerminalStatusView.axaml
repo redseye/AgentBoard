@@ -1,0 +1,50 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AgentBoard.App.ViewModels"
+             xmlns:l="using:AgentBoard.App"
+             x:Class="AgentBoard.App.Views.TerminalStatusView"
+             x:DataType="vm:TerminalStatusViewModel">
+  <!-- Windows Terminal and PowerShell on PATH (only looked up), the PowerShell for sessions and what it gives:
+       the setup wizard's step and Settings > Starting work. -->
+  <StackPanel Spacing="12">
+    <Border Classes="card" Padding="{DynamicResource CardPadding}">
+      <Grid ColumnDefinitions="*,Auto,Auto" RowDefinitions="Auto,Auto,Auto">
+        <TextBlock Grid.Row="0" Text="{l:Tr setup.terminal.wt}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+        <Border Grid.Row="0" Grid.Column="1" Classes="pill" Classes.running="{Binding HasWindowsTerminal}" Classes.warn="{Binding !HasWindowsTerminal}" Margin="0,0,0,8">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Ellipse/>
+            <TextBlock Text="{l:Tr setup.found}" IsVisible="{Binding HasWindowsTerminal}"/>
+            <TextBlock Text="{l:Tr setup.notFound}" IsVisible="{Binding !HasWindowsTerminal}"/>
+          </StackPanel>
+        </Border>
+        <TextBlock Grid.Row="1" Text="{l:Tr setup.terminal.pwsh}" VerticalAlignment="Center" Margin="0,0,0,8"/>
+        <Border Grid.Row="1" Grid.Column="1" Classes="pill" Classes.running="{Binding HasPwsh}" Margin="0,0,0,8">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Ellipse/>
+            <TextBlock Text="{l:Tr setup.found}" IsVisible="{Binding HasPwsh}"/>
+            <TextBlock Text="{l:Tr setup.notFound}" IsVisible="{Binding !HasPwsh}"/>
+          </StackPanel>
+        </Border>
+        <TextBlock Grid.Row="2" Text="{l:Tr setup.terminal.powershell}" VerticalAlignment="Center"/>
+        <Border Grid.Row="2" Grid.Column="1" Classes="pill" Classes.running="{Binding HasWindowsPowerShell}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Ellipse/>
+            <TextBlock Text="{l:Tr setup.found}" IsVisible="{Binding HasWindowsPowerShell}"/>
+            <TextBlock Text="{l:Tr setup.notFound}" IsVisible="{Binding !HasWindowsPowerShell}"/>
+          </StackPanel>
+        </Border>
+        <Button Grid.Column="2" Grid.RowSpan="3" Margin="16,0,0,0" VerticalAlignment="Top" Content="{l:Tr setup.checkAgain}" Command="{Binding CheckCommand}"/>
+      </Grid>
+    </Border>
+    <StackPanel Spacing="6">
+      <TextBlock Classes="caption" Text="{l:Tr setup.terminal.shellTitle}"/>
+      <RadioButton Content="{l:Tr setup.terminal.shellAuto}" IsChecked="{Binding ShellAuto}"/>
+      <RadioButton Content="{l:Tr setup.terminal.shellPwsh}" IsChecked="{Binding ShellPwsh}"/>
+      <RadioButton Content="{l:Tr setup.terminal.shellPowerShell}" IsChecked="{Binding ShellPowerShell}"/>
+    </StackPanel>
+    <TextBlock TextWrapping="Wrap" Text="{Binding ShellText}" IsVisible="{Binding HasShellText}"/>
+    <Border Classes="banner" IsVisible="{Binding HasProblem}">
+      <TextBlock TextWrapping="Wrap" Text="{Binding Problem}"/>
+    </Border>
+  </StackPanel>
+</UserControl>

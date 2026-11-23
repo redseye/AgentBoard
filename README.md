@@ -1,0 +1,208 @@
+# AgentBoard
+
+[繁體中文](README.zh-TW.md)
+
+A Windows desktop task board for coding-agent sessions (Claude Code, Codex, Antigravity).
+
+If you work with coding agents, you soon have many sessions open at once, each in its own terminal and folder. The next
+morning you no longer remember which ones were open, what each was doing, or what was supposed to come next. Meanwhile new
+work keeps arriving by mail. AgentBoard keeps one board of that work: what is running, what is waiting to start, and
+for each task where it stands and what the next step is.
+
+![The Active board with a task selected](docs/images/board.en.png)
+
+## What it does
+
+- **A task board with three states.** *To start*, *Active* and *Done*. Mark a task done, restore it later; a restored task
+  goes back to Active when it has a session, else to To start.
+- **A day-end record.** "Save day-end record" records the sessions that are open, and your own Claude Code writes, for each
+  one, the topic, the progress and the next step. Each task on the board takes those over, and every record stays
+  readable under *Day-end records*. When the summary fails, the list of sessions is still saved.
+- **Reopening sessions.** On the next day, tick the tasks on *Active* ("Select all closed" ticks every one that is not
+  running) and press "Open selected": Windows Terminal opens each session again in its own folder, four to a tab in a 2×2
+  grid or one tab each.
+- **Mail becomes tasks.** "Fetch mail" searches Gmail through Claude Code's Gmail connector (a search you set, such as
+  `from:example.com`, over the last days). Each new thread becomes a task to start, sorted into your categories, with a
+  short summary and suggested working folders. For each one the app makes a Mission folder,
+  `Mission\<site>\PRO<n>`, with an `INFO.TXT` (a task spec written by Claude, then the original mail text as it was) and
+  the mail's attachments. A thread whose ticket number matches an existing task is added to that task instead.
+- **Adding tasks by hand.** "Add task" takes a title and, optionally, a ticket, category, brand, working folder and
+  description.
+- **Starting work.** Select a task under *To start*, pick a working folder and a tool, and press "Start": the app writes
+  the task brief to `tasks\<id>.brief.md` and opens a new session in that folder in Windows Terminal. A Claude Code
+  session also gets access to the brief's folder and the task's Mission folder. By default the session waits for your
+  instructions; with "Read the task brief and begin right after Start" turned on, it starts on the brief at once.
+
+![To start, with the Mission folder of the selected task](docs/images/to-start.en.png)
+
+### Agent tools
+
+| Tool | List sessions | Detect running | Reopen (resume) | Start with a prompt | Preset session ID |
+|---|---|---|---|---|---|
+| Claude Code | yes | yes | yes | yes | yes |
+| Codex (CLI) | yes | no | yes | yes | no |
+| Antigravity (`agy` CLI, not the IDE) | yes | yes | yes | yes | no |
+| OpenCode | no | no | no | no | no |
+
+- **Claude Code** is fully supported, and it is also what writes the day-end summaries and fetches mail, whichever tool a
+  session uses.
+- **Codex** keeps no record of whether a session is open, so the board shows its sessions as "Unknown", "Select all
+  closed" skips them, and a day-end record includes the Codex CLI sessions active in the last 24 hours.
+- **Codex and Antigravity** cannot be given a session ID up front, so after "Start" the app looks for the new session
+  for about 60 seconds. If it does not find one, the task stays under To start, and the next day-end record attaches the
+  session by its ticket number when the session names it.
+- **OpenCode** is only detected: it was not installed where this was built, so its commands are not verified and nothing
+  else is offered.
+
+## Requirements
+
+- Windows 10 or 11.
+- The [.NET 10 SDK](https://dotnet.microsoft.com/download) to build.
+- [Windows Terminal](https://aka.ms/terminal) (`wt` on PATH).
+- PowerShell 7 (`pwsh`) or Windows PowerShell.
+- [Claude Code](https://claude.com/claude-code), installed (`claude` on PATH) and signed in.
+
+Optional:
+
+- The Gmail connector in Claude Code, for "Fetch mail": enable and authorize Gmail under Settings → Connectors on
+  claude.ai with the account Claude Code is signed in with. Connectors may be unavailable when Claude Code is signed in
+  with an API key.
+- The Codex CLI (`codex`) and the Antigravity CLI (`agy`), if you use them.
+
+## Build and run
+
+From a fresh clone, in PowerShell:
+
+```powershell
+git clone <repository-url> AgentBoard
+cd AgentBoard
+dotnet build -c Release
+dotnet test -c Release
+```
+
+Try it on the invented demo data first ([demo/README.md](demo/README.md)). `--dry-run` makes "Open selected" and "Start"
+show the command they would run instead of opening anything:
+
+```powershell
+dotnet run --project src\AgentBoard.App -c Release -- --root demo\data --dry-run
+```
+
+Run it for real (the first start opens the setup wizard):
+
+```powershell
+dotnet run --project src\AgentBoard.App -c Release
+```
+
+To get a folder you can keep or copy elsewhere, publish it and start `AgentBoard.exe` from there (it needs the
+.NET 10 runtime):
+
+```powershell
+dotnet publish src\AgentBoard.App -c Release -o publish
+.\publish\AgentBoard.exe
+```
+
+## First run
+
+![The setup wizard](docs/images/setup.en.png)
+
+The setup wizard asks, step by step:
+
+1. **Language**: English or Traditional Chinese (the summaries, briefs and Mission folders are written in it too).
+2. **Data folder**: where tasks, records and Mission folders live (suggested: `Documents\AgentBoard`). A folder that
+   already holds data is used as it is.
+3. **Claude Code**: checks that it is installed and signed in (it only runs `claude --version` and `claude auth status`).
+4. **Agent tools**: which tools sessions may use, and the default one for Start.
+5. **Terminal**: finds Windows Terminal and PowerShell, and which PowerShell the sessions use.
+6. **Mail** (optional): the Gmail search and how many days back; checks the connector.
+7. **Ticket numbers** (optional): a regular expression for your ticket numbers, with a test box.
+8. **Categories** (optional): a first category and its working folder.
+9. **Summary**: exactly what Finish will write. Nothing is written before Finish, and Cancel writes nothing.
+
+Everything can be changed later under Settings.
+
+![Settings › Mail](docs/images/settings-mail.en.png)
+
+## Where data lives
+
+Your tasks, day-end records, Mission folders, `settings.json` and `categories.json` are in the data folder you chose;
+which folder that is, and the language, are kept in `%APPDATA%\AgentBoard\app-config.json`. Every file and key is
+described in [docs/configuration.md](docs/configuration.md).
+
+## Privacy and safety
+
+- **The app itself makes no network connections.** Its source has no HTTP client, web request or socket. It starts local
+  programs only: Windows Terminal with PowerShell and the agent tools, `claude` in the background, and File Explorer.
+- **Day-end summaries go through your own Claude Code.** For each recorded session the app hands `claude -p` the session's
+  name, folder, title, first and last prompts and the end of the last reply, shortened. That call runs with no tools, no
+  MCP servers and no saved session. Like any Claude Code prompt, Claude Code sends this text to Anthropic.
+- **Mail goes through your own Claude Code and its Gmail connector, read-only.** Only the Gmail search and read tools are
+  allowed, Claude Code's built-in tools are off, nothing can ask for permission, and every Gmail tool that could change
+  the mailbox (send, reply, forward, drafts, labels, spam, trash, attachment download) is on a deny list.
+- **Mail text and attachments are stored locally**, in the tasks and Mission folders of your data folder. Attachments are
+  taken out of the raw message by the app itself.
+- **Nothing is sent anywhere else.** The app has no telemetry, analytics or update check.
+- **Building is different from running:** `dotnet build` downloads NuGet packages, and the .NET SDK and Avalonia's build
+  tooling send anonymous build telemetry unless you set `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `AVALONIA_TELEMETRY_OPTOUT=1`.
+
+"Fetch mail" and "Save day-end record" use your Claude Code plan's usage; building a Mission folder takes about half a
+minute to a minute per mail.
+
+## Known limitations
+
+- **Windows only.** Sessions open in Windows Terminal; other terminals and other operating systems are not supported.
+- **Tested on one setup.** It was developed and tested on Windows 11 with PowerShell 7. Windows 10 and sessions run
+  in Windows PowerShell without PowerShell 7 have not been tried in real use.
+- **Codex and Antigravity commands come from their `--help`.** Reopening uses `codex resume <id>` and
+  `agy --conversation <id>`, starting uses `codex "<prompt>"` and `agy -i "<prompt>"`, as their help describes. Other
+  versions of those tools may differ.
+- **Start needs a data folder path without spaces, quotes or semicolons.** The app warns about such a folder in setup.
+- **This is the first public version.** Expect rough edges; issues are welcome.
+
+## Development
+
+```
+src/AgentBoard.Core         data formats, agent tools (providers), day-end records, mail, Mission folders,
+                            launch planning; no UI
+src/AgentBoard.App          the Avalonia 12 desktop app: views, view models, the string files
+                            (Assets/strings.en.json, strings.zh-TW.json), prompts and templates (Prompts/<language>),
+                            the sample files (Samples)
+tests/AgentBoard.Tests      xUnit tests for both
+demo/data                   the invented demo data folder
+docs                        configuration reference and screenshots
+```
+
+Run the tests with `dotnet test -c Release`. They make no model calls and open no windows. A few are opt-in through
+environment variables and are skipped otherwise:
+
+| Variable | What it enables | What it needs |
+|---|---|---|
+| `AGENTBOARD_SCRIPTS_DIR` | Parity tests that compare this C# port with the original PowerShell session-manager scripts | The folder holding those scripts (`tasks.ps1`, `start-task.ps1`, …; not part of this repository) and `pwsh` on PATH |
+| `AGENTBOARD_LIVE_ROOT` | The data folder for `AGENTBOARD_LIVE_SAVE` and `AGENTBOARD_LIVE_MAIL` | A scratch folder under the system temp folder that holds a file `.agentboard-live-test-root` with the text `scratch copy: live tests may write here`; it must not look like a checkout (no `src`, `publish`, `.sln` or `.lnk`) and must not be the data folder in your `app-config.json` |
+| `AGENTBOARD_LIVE_SAVE=1` | A real day-end record and summary of the sessions open now | `AGENTBOARD_LIVE_ROOT`, Claude Code signed in; uses your Claude usage |
+| `AGENTBOARD_LIVE_MAIL=1` | A real mail search and classification (read-only) | `AGENTBOARD_LIVE_ROOT`, the Gmail connector, a mail search in that folder's `settings.json`; uses your Claude usage |
+| `AGENTBOARD_LIVE_LIST=1` | Read-only counts of the Codex and agy sessions on this computer | Nothing else |
+| `AGENTBOARD_TEST_TEMP` | Where tests create their throw-away folders | Default: `%TEMP%\AgentBoard.Tests` |
+
+**Tests never launch a terminal.** They use the dry-run launcher, which only describes the `wt` command. Windows
+Terminal runs every window in one process, and a pane that exits while the remaining splits are still being applied has
+crashed it, closing every open session at once. Keep it that way in new tests, and when trying the app use `--dry-run`.
+
+When running the app from a build, set `AGENTBOARD_PROFILE_DIR` to a scratch folder so that your real `app-config.json` is not
+used or changed. The command line also has options for screenshots and checks (`--screenshot <png>`, `--tab`,
+`--select`, `--section`, `--theme`, `--size`, `--mail-state`, `--self-test`); see
+[AppOptions.cs](src/AgentBoard.App/AppOptions.cs). The screenshots in `docs/images` were taken that way, off-screen,
+on the demo data.
+
+Release binaries should come from the CI build, because a local build embeds the local source path in its `.dll` and
+`.pdb` files (CI builds set `ContinuousIntegrationBuild`, see [Directory.Build.props](Directory.Build.props)).
+
+## Contributing
+
+Issues and pull requests are welcome. Please open an issue before a larger change. Keep `dotnet test` green and add tests
+for what you change. Every text the UI shows lives in both string files with the same keys (no UI text in `.cs` or
+`.axaml`), and prompts exist in both languages. Never commit a data folder of your own; `.gitignore` keeps the usual
+names out.
+
+## License
+
+MIT; see [LICENSE](LICENSE).

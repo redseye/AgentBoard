@@ -1,0 +1,32 @@
+{
+  "id": "TK-10377",
+  "status": "active",
+  "source": "mail",
+  "ticket": "TK-10377",
+  "title": "Admin: the audit log page takes 20 seconds to load",
+  "category": "ADMIN",
+  "brand": "",
+  "cwd": "C:\\Work\\admin",
+  "mail": {
+    "threadId": "19a0e4f1a7b2c835",
+    "subject": "TK-10377 Audit log is very slow",
+    "from": "it-desk@example.com",
+    "date": "2026-11-12",
+    "summary": "Staff report that the audit log page in the back office takes about 20 seconds to open since the last release."
+  },
+  "session": {
+    "sessionId": "9f40c3d8-61ab-4e72-b5d9-0e8a7c1f2b36",
+    "name": "audit-log-speed",
+    "lastActivity": "2026-11-20 15:20",
+    "statusAtRecord": "idle",
+    "transcript": "",
+    "tool": "claude"
+  },
+  "progress": "The page loads every entry and filters in memory. A paged query with an index on the date column brings it under one second on a copy of the data.",
+  "next": "Add the index in a migration, keep the current filters working with the paged query, and ask the IT desk to try it on staging.",
+  "lastPrompt": "Write the migration for the new index and a rollback for it.",
+  "createdAt": "2026-11-12 14:02",
+  "updatedAt": "2026-11-20 18:45",
+  "recordedAt": "2026-11-20 18:45",
+  "cwdCandidates": ["C:\\Work\\admin"]
+}

@@ -1,0 +1,27 @@
+{
+  "id": "TK-10436",
+  "status": "pending",
+  "source": "mail",
+  "ticket": "TK-10436",
+  "title": "October sales report: totals are lower than the dashboard",
+  "category": "BATCH",
+  "brand": "INI",
+  "cwd": "C:\\Work\\batch",
+  "mail": {
+    "threadId": "19a41b7c9e0d2f68",
+    "subject": "TK-10436 October sales report: totals are lower than the dashboard",
+    "from": "finance@example.com",
+    "date": "2026-11-22",
+    "summary": "Initech finance sees October totals in the monthly report that are about 3% lower than the dashboard, mostly in the last week. A comparison chart is attached."
+  },
+  "session": null,
+  "progress": "",
+  "next": "",
+  "lastPrompt": "",
+  "createdAt": "2026-11-22 08:47",
+  "updatedAt": "2026-11-22 08:48",
+  "recordedAt": "",
+  "cwdCandidates": ["C:\\Work\\batch"],
+  "site": "BATCH_INI",
+  "mission": "Mission\\BATCH_INI\\PRO1"
+}

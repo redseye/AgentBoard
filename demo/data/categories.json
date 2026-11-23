@@ -1,0 +1,37 @@
+{
+  "_about": "Demo data for AgentBoard: invented categories, brands and folders. The folders do not need to exist.",
+  "categoryOrder": ["WEB", "ADMIN", "BATCH"],
+  "brandAlias": {
+    "Acme Corp": "ACM",
+    "Globex Inc": "GLX",
+    "Initech Ltd": "INI"
+  },
+  "brands": [
+    { "code": "ACM", "name": "Acme", "aliases": ["Acme Corp"], "description": "the consumer web shop" },
+    { "code": "GLX", "name": "Globex", "aliases": ["Globex Inc"], "description": "the partner portal" },
+    { "code": "INI", "name": "Initech", "aliases": ["Initech Ltd"], "description": "reporting and data imports" }
+  ],
+  "WEB": {
+    "description": "the public website: pages, sign-up, the shop and everything customers see",
+    "repos": {
+      "ROOT": "C:\\Work\\web",
+      "ACM": "C:\\Work\\web\\acme",
+      "GLX": "C:\\Work\\web\\globex"
+    },
+    "brandMapping": {
+      "ACM": ["ACM", "ROOT"],
+      "GLX": ["GLX", "ROOT"],
+      "*": ["ROOT"]
+    }
+  },
+  "ADMIN": {
+    "description": "the back office that staff use",
+    "repos": { "default": "C:\\Work\\admin" },
+    "brandMapping": { "*": ["default"] }
+  },
+  "BATCH": {
+    "description": "scheduled jobs, imports and reports; only when the mail names a job or a report",
+    "repos": { "default": "C:\\Work\\batch" },
+    "brandMapping": { "*": ["default"] }
+  }
+}

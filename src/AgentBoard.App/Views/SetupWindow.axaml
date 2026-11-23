@@ -1,0 +1,288 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AgentBoard.App.ViewModels"
+        xmlns:ctl="using:AgentBoard.App.Controls"
+        xmlns:views="using:AgentBoard.App.Views"
+        xmlns:l="using:AgentBoard.App"
+        x:Class="AgentBoard.App.Views.SetupWindow"
+        x:DataType="vm:SetupViewModel"
+        Icon="/Assets/app.ico" Title="{l:Tr setup.windowTitle}"
+        Width="760" Height="560" CanResize="False"
+        WindowStartupLocation="CenterScreen">
+  <Window.Styles>
+    <!-- Step list: a numbered dot per step (accent for the current one, a check once done). -->
+    <Style Selector="Border.stepDot">
+      <Setter Property="Width" Value="24"/>
+      <Setter Property="Height" Value="24"/>
+      <Setter Property="CornerRadius" Value="12"/>
+      <Setter Property="Background" Value="{DynamicResource NeutralBgBrush}"/>
+      <Setter Property="VerticalAlignment" Value="Top"/>
+    </Style>
+    <Style Selector="Border.stepDot TextBlock">
+      <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+      <Setter Property="Foreground" Value="{DynamicResource NeutralFgBrush}"/>
+      <Setter Property="HorizontalAlignment" Value="Center"/>
+      <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.stepDot ctl|Icon">
+      <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+    </Style>
+    <Style Selector="Border.stepDot.done">
+      <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+    </Style>
+    <Style Selector="Border.stepDot.current">
+      <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+    <Style Selector="Border.stepDot.current TextBlock">
+      <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+    </Style>
+    <Style Selector="TextBlock.stepTitle">
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+      <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+    </Style>
+    <Style Selector="TextBlock.stepTitle.current">
+      <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+      <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <!-- Plain explanation at the top of a step. -->
+    <Style Selector="TextBlock.intro">
+      <Setter Property="TextWrapping" Value="Wrap"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+    </Style>
+    <Style Selector="TextBlock.label">
+      <Setter Property="FontSize" Value="{DynamicResource FontSizeCaption}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}"/>
+      <Setter Property="Margin" Value="0,8,12,0"/>
+      <Setter Property="VerticalAlignment" Value="Top"/>
+    </Style>
+  </Window.Styles>
+
+  <DockPanel>
+    <!-- Left: the steps and where the user is -->
+    <Border DockPanel.Dock="Left" Width="200" Background="{DynamicResource RailBrush}" BorderBrush="{DynamicResource BorderBrush}"
+            BorderThickness="0,0,1,0" Padding="16,18,12,16">
+      <StackPanel>
+        <TextBlock Classes="railHeading" Text="{l:Tr setup.railHeading}" Margin="0,0,0,12"/>
+        <ItemsControl ItemsSource="{Binding Steps}">
+          <ItemsControl.ItemTemplate>
+            <DataTemplate x:DataType="vm:SetupStep">
+              <Grid ColumnDefinitions="Auto,*" Margin="0,0,0,8">
+                <Border Classes="stepDot" Classes.done="{Binding IsDone}" Classes.current="{Binding IsCurrent}">
+                  <Panel>
+                    <TextBlock Text="{Binding Number}" IsVisible="{Binding !IsDone}"/>
+                    <ctl:Icon Data="{DynamicResource Icon.Check}" Width="14" Height="14" IsVisible="{Binding IsDone}"
+                              HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                  </Panel>
+                </Border>
+                <StackPanel Grid.Column="1" Margin="10,3,0,0" Spacing="1">
+                  <TextBlock Classes="stepTitle" Classes.current="{Binding IsCurrent}" Text="{Binding Title}"/>
+                  <TextBlock Classes="caption" Text="{l:Tr setup.optional}" IsVisible="{Binding ShowOptional}"/>
+                  <TextBlock Classes="caption" Text="{l:Tr setup.skipped}" IsVisible="{Binding IsSkipped}"/>
+                </StackPanel>
+              </Grid>
+            </DataTemplate>
+          </ItemsControl.ItemTemplate>
+        </ItemsControl>
+      </StackPanel>
+    </Border>
+
+    <DockPanel Margin="24,18,20,16">
+      <!-- Bottom: Cancel at left, Back / Skip / Next or Finish at right -->
+      <Grid DockPanel.Dock="Bottom" ColumnDefinitions="Auto,*,Auto" Margin="0,14,0,0">
+        <Button Grid.Column="0" Content="{l:Tr ui.common.cancel}" MinWidth="76" Command="{Binding CancelCommand}" IsCancel="True"/>
+        <TextBlock Grid.Column="1" Classes="error" Text="{Binding FinishError}" IsVisible="{Binding HasFinishError}" Margin="12,0" VerticalAlignment="Center"/>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="8">
+          <Button Content="{l:Tr setup.back}" MinWidth="76" Command="{Binding BackCommand}"/>
+          <Button Content="{l:Tr setup.skip}" MinWidth="76" Command="{Binding SkipCommand}" IsVisible="{Binding IsOptional}"/>
+          <Button Classes="primary" Content="{l:Tr setup.next}" MinWidth="76" Command="{Binding NextCommand}" IsVisible="{Binding !IsLast}" IsDefault="True"/>
+          <Button Classes="primary" Content="{l:Tr setup.finish}" MinWidth="76" Command="{Binding FinishCommand}" IsVisible="{Binding IsLast}"/>
+        </StackPanel>
+      </Grid>
+
+      <!-- Top: the step's position and title, the optional note, and the note that existing files are kept -->
+      <StackPanel DockPanel.Dock="Top" Spacing="8" Margin="0,0,0,14">
+        <StackPanel Spacing="2">
+          <TextBlock Classes="caption" Text="{Binding StepPosition}"/>
+          <TextBlock Text="{Binding StepTitle}" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="SemiBold"/>
+        </StackPanel>
+        <Border IsVisible="{Binding IsOptional}" Background="{DynamicResource SurfaceSunkenBrush}" CornerRadius="{DynamicResource RadiusMedium}" Padding="10,6">
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr setup.optionalHint}" Foreground="{DynamicResource TextSecondaryBrush}"/>
+        </Border>
+        <Border Classes="banner" IsVisible="{Binding ShowSettingsKept}">
+          <TextBlock TextWrapping="Wrap" Text="{l:Tr setup.keptSettings}"/>
+        </Border>
+        <Border Classes="banner" IsVisible="{Binding ShowRulesKept}">
+          <TextBlock TextWrapping="Wrap" Text="{Binding RulesKeptText}"/>
+        </Border>
+      </StackPanel>
+
+      <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <Panel Margin="0,0,10,4">
+
+          <!-- 1 Language -->
+          <StackPanel Spacing="14" IsVisible="{Binding IsLanguageStep}">
+            <TextBlock Classes="intro" Text="{l:Tr setup.language.intro}"/>
+            <StackPanel Spacing="6">
+              <RadioButton GroupName="SetupLanguage" Content="{l:Tr language.system}" IsChecked="{Binding LanguageSystem}"/>
+              <RadioButton GroupName="SetupLanguage" Content="{l:Tr language.zh-TW}" IsChecked="{Binding LanguageChinese}"/>
+              <RadioButton GroupName="SetupLanguage" Content="{l:Tr language.en}" IsChecked="{Binding LanguageEnglish}"/>
+            </StackPanel>
+          </StackPanel>
+
+          <!-- 2 Data folder -->
+          <StackPanel Spacing="12" IsVisible="{Binding IsDataStep}">
+            <TextBlock Classes="intro" Text="{l:Tr setup.data.intro}"/>
+            <StackPanel Spacing="4">
+              <TextBlock Classes="caption" Text="{l:Tr setup.data.label}"/>
+              <Grid ColumnDefinitions="*,Auto">
+                <TextBox Text="{Binding DataRoot}" Classes.invalid="{Binding HasDataError}" FontFamily="{DynamicResource MonoFont}"/>
+                <Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding BrowseDataCommand}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="16" Height="16"/>
+                    <TextBlock Text="{l:Tr ui.common.browse}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+              </Grid>
+              <TextBlock Classes="error" Text="{Binding DataError}" IsVisible="{Binding HasDataError}"/>
+            </StackPanel>
+            <Border Classes="card" Padding="12,10" IsVisible="{Binding HasDataStatus}">
+              <TextBlock TextWrapping="Wrap" Text="{Binding DataStatus}"/>
+            </Border>
+            <Border Classes="banner" IsVisible="{Binding HasDataWarning}">
+              <TextBlock TextWrapping="Wrap" Text="{Binding DataWarning}"/>
+            </Border>
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr setup.data.keepNote}"/>
+          </StackPanel>
+
+          <!-- 3 Claude Code (the same control as Settings > Tools) -->
+          <StackPanel Spacing="12" IsVisible="{Binding IsClaudeStep}">
+            <TextBlock Classes="intro" Text="{l:Tr setup.claude.intro}"/>
+            <views:ClaudeStatusView DataContext="{Binding ClaudeStatus}"/>
+            <Border Classes="banner" IsVisible="{Binding ClaudeStatus.Problem}">
+              <TextBlock TextWrapping="Wrap" Text="{l:Tr setup.claude.continueWarning}"/>
+            </Border>
+          </StackPanel>
+
+          <!-- 4 Agent tools -->
+          <StackPanel Spacing="12" IsVisible="{Binding IsToolsStep}">
+            <TextBlock Classes="intro" Text="{l:Tr setup.tools.intro}"/>
+            <ItemsControl ItemsSource="{Binding ToolRows}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SetupToolRow">
+                  <Border Classes="card" Padding="12,8" Margin="0,0,0,8">
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                      <Border Classes="tag" Width="30" Height="30" Padding="0" CornerRadius="{DynamicResource RadiusMedium}" VerticalAlignment="Center"
+                              Classes.claude="{Binding IsClaude}" Classes.codex="{Binding IsCodex}" Classes.agy="{Binding IsAgy}" Classes.opencode="{Binding IsOpenCode}">
+                        <ctl:Icon Data="{DynamicResource Icon.Terminal}" Width="18" Height="18" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                      </Border>
+                      <StackPanel Grid.Column="1" Margin="12,0" VerticalAlignment="Center" Spacing="3">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                          <TextBlock Text="{Binding Name}" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                          <Border Classes="pill" Classes.running="{Binding Detected}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                              <Ellipse/>
+                              <TextBlock Text="{l:Tr ui.settings.detected}" IsVisible="{Binding Detected}"/>
+                              <TextBlock Text="{l:Tr ui.settings.notDetected}" IsVisible="{Binding !Detected}"/>
+                            </StackPanel>
+                          </Border>
+                        </StackPanel>
+                        <TextBlock Classes="caption" Text="{Binding PathText}" IsVisible="{Binding HasPath}" TextTrimming="LeadingCharacterEllipsis"
+                                   ToolTip.Tip="{Binding PathText}"/>
+                      </StackPanel>
+                      <ToggleSwitch Grid.Column="2" IsChecked="{Binding Enabled}" IsEnabled="{Binding Detected}" OnContent="" OffContent=""
+                                    VerticalAlignment="Center" ToolTip.Tip="{l:Tr ui.settings.enableTip}"/>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+            <StackPanel Spacing="4">
+              <TextBlock Classes="caption" Text="{l:Tr ui.settings.defaultToolTitle}"/>
+              <ComboBox MinWidth="220" HorizontalAlignment="Left" ItemsSource="{Binding DefaultToolChoices}" SelectedItem="{Binding DefaultTool}"
+                        IsEnabled="{Binding HasEnabledTool}">
+                <ComboBox.ItemTemplate>
+                  <DataTemplate x:DataType="vm:ToolChoice">
+                    <TextBlock Text="{Binding Name}"/>
+                  </DataTemplate>
+                </ComboBox.ItemTemplate>
+              </ComboBox>
+            </StackPanel>
+            <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr setup.tools.none}" IsVisible="{Binding !HasEnabledTool}"/>
+          </StackPanel>
+
+          <!-- 5 Terminal (the same control as Settings > Starting work) -->
+          <StackPanel Spacing="12" IsVisible="{Binding IsTerminalStep}">
+            <TextBlock Classes="intro" Text="{l:Tr setup.terminal.intro}"/>
+            <views:TerminalStatusView DataContext="{Binding Terminal}"/>
+          </StackPanel>
+
+          <!-- 6 Mail (optional; the same control as Settings > Mail, without the sender and the connector name) -->
+          <StackPanel Spacing="12" IsVisible="{Binding IsMailStep}">
+            <views:MailFormView DataContext="{Binding Mail}"/>
+          </StackPanel>
+
+          <!-- 7 Ticket pattern (optional; the same control as Settings > Mail > Tickets) -->
+          <StackPanel Spacing="12" IsVisible="{Binding IsTicketStep}">
+            <views:TicketFormView DataContext="{Binding Ticket}"/>
+          </StackPanel>
+
+          <!-- 8 First category (optional) -->
+          <StackPanel Spacing="12" IsVisible="{Binding IsCategoriesStep}">
+            <TextBlock Classes="intro" Text="{l:Tr setup.categories.intro}"/>
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" MinWidth="96"/>
+                <ColumnDefinition Width="*"/>
+              </Grid.ColumnDefinitions>
+              <TextBlock Grid.Row="0" Classes="label" Text="{l:Tr setup.categories.name}"/>
+              <TextBox Grid.Row="0" Grid.Column="1" Margin="0,0,0,10" Text="{Binding CategoryName}" Width="260" HorizontalAlignment="Left"
+                       PlaceholderText="{l:Tr setup.categories.namePlaceholder}"/>
+              <TextBlock Grid.Row="1" Classes="label" Text="{l:Tr setup.categories.description}"/>
+              <TextBox Grid.Row="1" Grid.Column="1" Margin="0,0,0,10" Text="{Binding CategoryDescription}"
+                       PlaceholderText="{l:Tr setup.categories.descriptionPlaceholder}"/>
+              <TextBlock Grid.Row="2" Classes="label" Text="{l:Tr setup.categories.folderLabel}"/>
+              <TextBox Grid.Row="2" Grid.Column="1" Margin="0,0,0,10" Text="{Binding FolderLabel}" Width="200" HorizontalAlignment="Left"
+                       PlaceholderText="{l:Tr setup.categories.folderLabelPlaceholder}"/>
+              <TextBlock Grid.Row="3" Classes="label" Text="{l:Tr setup.categories.folderPath}"/>
+              <Grid Grid.Row="3" Grid.Column="1" ColumnDefinitions="*,Auto">
+                <TextBox Text="{Binding FolderPath}" FontFamily="{DynamicResource MonoFont}" PlaceholderText="{l:Tr setup.categories.folderPathPlaceholder}"/>
+                <Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding BrowseFolderCommand}" ToolTip.Tip="{l:Tr ui.common.browseTip}">
+                  <StackPanel Orientation="Horizontal" Spacing="6">
+                    <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="16" Height="16"/>
+                    <TextBlock Text="{l:Tr ui.common.browse}" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Button>
+              </Grid>
+            </Grid>
+            <TextBlock Classes="error" Text="{Binding CategoryError}" IsVisible="{Binding HasCategoryError}"/>
+          </StackPanel>
+
+          <!-- 9 Summary -->
+          <StackPanel Spacing="10" IsVisible="{Binding IsSummaryStep}">
+            <TextBlock Classes="intro" Text="{l:Tr setup.summary.intro}"/>
+            <ItemsControl ItemsSource="{Binding SummaryItems}">
+              <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:SetupSummaryItem">
+                  <Border Classes="card" Padding="12,8" Margin="0,0,0,6">
+                    <Grid ColumnDefinitions="72,*">
+                      <Border Classes="pill" Classes.running="{Binding IsWritten}" VerticalAlignment="Top">
+                        <TextBlock Text="{Binding Action}"/>
+                      </Border>
+                      <StackPanel Grid.Column="1" Margin="8,0,0,0" Spacing="2">
+                        <TextBlock Text="{Binding Purpose}" TextWrapping="Wrap" FontWeight="SemiBold" IsVisible="{Binding HasPurpose}"/>
+                        <TextBlock Text="{Binding Path}" TextWrapping="Wrap" FontFamily="{DynamicResource MonoFont}" FontSize="{DynamicResource FontSizeCaption}"/>
+                        <TextBlock Classes="caption" Text="{Binding Detail}" TextWrapping="Wrap" IsVisible="{Binding HasDetail}"/>
+                      </StackPanel>
+                    </Grid>
+                  </Border>
+                </DataTemplate>
+              </ItemsControl.ItemTemplate>
+            </ItemsControl>
+          </StackPanel>
+
+        </Panel>
+      </ScrollViewer>
+    </DockPanel>
+  </DockPanel>
+</Window>

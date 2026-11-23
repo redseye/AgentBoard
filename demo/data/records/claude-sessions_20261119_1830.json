@@ -1,0 +1,71 @@
+{
+  "recordedAt": "2026-11-19 18:30",
+  "sessions": [
+    {
+      "name": "reset-link",
+      "cwd": "C:\\Work\\web\\acme",
+      "sessionId": "1b7e2d94-c05a-4f18-9e63-a2d4b8c06f71",
+      "status": "idle",
+      "startedAt": "2026-11-19 09:02",
+      "lastActivity": "2026-11-19 11:48",
+      "title": "Fix the password-reset link domain",
+      "firstPrompt": "TK-10355: the password-reset mail links to the old shop domain. Find where the link is built.",
+      "lastPrompts": [
+        "Run the mail template tests.",
+        "Update the changelog entry for the reset link fix."
+      ],
+      "lastAssistant": "The changelog now has an entry under 2.3.4 for the reset link fix.",
+      "transcript": "",
+      "tool": "claude"
+    },
+    {
+      "name": "signup-confirm",
+      "cwd": "C:\\Work\\web\\globex",
+      "sessionId": "3a9d6f10-82c4-4b57-a1e3-6d0b9c2f8e44",
+      "status": "idle",
+      "startedAt": "2026-11-19 10:15",
+      "lastActivity": "2026-11-19 17:52",
+      "title": "Partner sign-up email confirmation",
+      "firstPrompt": "TK-10398: new partner accounts must stay inactive until the email address is confirmed.",
+      "lastPrompts": [
+        "Make the link expire after 24 hours.",
+        "Write the tests for an expired link and for a link that was already used."
+      ],
+      "lastAssistant": "Both tests pass. Sign-in for unconfirmed accounts is not blocked yet.",
+      "transcript": "",
+      "tool": "claude"
+    },
+    {
+      "name": "checkout-rounding",
+      "cwd": "C:\\Work\\web\\acme",
+      "sessionId": "7c1e4a2b-5d3f-4e8a-9b61-2f0c8d4e7a15",
+      "status": "idle",
+      "startedAt": "2026-11-19 14:30",
+      "lastActivity": "2026-11-19 18:12",
+      "title": "Checkout total off by 0.01",
+      "firstPrompt": "TK-10412: orders with a percentage discount code show a total 0.01 higher than the sum of the lines.",
+      "lastPrompts": [
+        "Show me every place the discount is rounded."
+      ],
+      "lastAssistant": "The discount is rounded in OrderLine.Discount and again in Order.Total.",
+      "transcript": "",
+      "tool": "claude"
+    },
+    {
+      "name": "",
+      "cwd": "C:\\Work\\batch",
+      "sessionId": "5e2b8c71-0f4a-4d39-8c26-b17e9a3d5f02",
+      "status": "",
+      "startedAt": "2026-11-19 15:40",
+      "lastActivity": "2026-11-19 17:31",
+      "title": "",
+      "firstPrompt": "Move the nightly invoice export to the new job runner without changing its output.",
+      "lastPrompts": [
+        "Run the export on the test server for last week's data."
+      ],
+      "lastAssistant": "The export ran on the test server; the output file is written to the usual share.",
+      "transcript": "",
+      "tool": "codex"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+ABOUT THIS FOLDER
+=================
+
+This is the data folder of AgentBoard. The app reads and writes everything in it,
+and Settings in the app changes them, so you do not need to edit these files yourself.
+If you do look, this is what each one is for.
+
+{{settingsFile}}
+    How the app behaves: how sessions start, the agent tools with their paths and
+    arguments, the PowerShell for sessions, fetching mail (on or off, the Gmail search,
+    the days back, the connector) and the ticket-number pattern.
+    Changed in the app under Settings: Starting work, Tools and Mail.
+
+{{rulesFile}}
+    Your map of your work: the categories with their descriptions, the brands and their
+    aliases, and which folders belong to which category. Fetching mail sorts mail with it,
+    and Start suggests folders from it. It holds folder paths of this computer.
+    Changed in the app under Settings: Categories.
+
+    Rule of thumb: options go in {{settingsFile}}; your categories and folders go in {{rulesFile}}.
+
+tasks\
+    One file per task (to start, active or done). The app keeps them up to date.
+
+records\
+    The day-end records: which sessions were open, with their progress and next steps.
+
+Mission\
+    The folders that fetching mail makes for task mail: the mail, its attachments and a
+    task spec.
+
+TASK_SPEC_TEMPLATE.md (only if you add one)
+    Your own template for the task spec in Mission folders. Without it the app uses the
+    one it ships with.
+
+*.bak
+    The version of a file before its last save, e.g. {{rulesFile}}.bak. Only one is kept.
+
+{{guideName}}
+    This guide. You may delete it; the app does not need it.
+
+
+EDITING BY HAND
+---------------
+- Close the app first, then edit; the app reads the files again when it starts.
+- Fields the app does not know are kept when it saves.
+- If a file cannot be read, the app says so, keeps going with the defaults for that file
+  and does not overwrite it. Fix it or delete it, then start the app again.
+- Deleting {{settingsFile}} resets the options to the defaults; tasks, records and Mission
+  are not affected.
+
+
+YOUR PERSONAL SETTINGS
+----------------------
+Which data folder this Windows account uses, and the language of the app, are not kept
+here but in:
+
+    {{userConfig}}
+
+That is why this folder can live anywhere. To use another folder, choose it in the app
+under Settings: General, Change..., close the app, and move the files yourself. The app
+never moves, copies or deletes anything.

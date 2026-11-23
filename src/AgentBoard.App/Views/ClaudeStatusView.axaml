@@ -1,0 +1,23 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AgentBoard.App.ViewModels"
+             xmlns:l="using:AgentBoard.App"
+             x:Class="AgentBoard.App.Views.ClaudeStatusView"
+             x:DataType="vm:ClaudeStatusViewModel">
+  <!-- Claude Code found and signed in, with "check again": the setup wizard's step and the top of Settings > Tools. -->
+  <Border Classes="card" Padding="{DynamicResource CardPadding}">
+    <Grid ColumnDefinitions="*,Auto">
+      <StackPanel Spacing="8">
+        <Border Classes="pill" Classes.running="{Binding Ok}" Classes.warn="{Binding Problem}">
+          <StackPanel Orientation="Horizontal" Spacing="6">
+            <Ellipse/>
+            <TextBlock Text="{Binding StateText}"/>
+          </StackPanel>
+        </Border>
+        <TextBlock TextWrapping="Wrap" Text="{Binding Hint}" IsVisible="{Binding HasHint}"/>
+      </StackPanel>
+      <Button Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Top" Content="{l:Tr setup.checkAgain}" Command="{Binding CheckCommand}"
+              IsEnabled="{Binding !IsChecking}"/>
+    </Grid>
+  </Border>
+</UserControl>

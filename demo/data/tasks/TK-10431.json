@@ -1,0 +1,27 @@
+{
+  "id": "TK-10431",
+  "status": "pending",
+  "source": "mail",
+  "ticket": "TK-10431",
+  "title": "Product page shows \"In stock\" for sold-out items",
+  "category": "WEB",
+  "brand": "ACM",
+  "cwd": "C:\\Work\\web\\acme",
+  "mail": {
+    "threadId": "19a3f0c2d4e5b6a1",
+    "subject": "[TK-10431] Product page shows \"In stock\" for sold-out items",
+    "from": "support@example.com",
+    "date": "2026-11-21",
+    "summary": "Customers can add sold-out items to the cart because the stock badge reads a cached value. Acme support attached a chart of the complaints per hour; the problem starts after the 06:00 stock import."
+  },
+  "session": null,
+  "progress": "",
+  "next": "",
+  "lastPrompt": "",
+  "createdAt": "2026-11-21 10:04",
+  "updatedAt": "2026-11-21 10:05",
+  "recordedAt": "",
+  "cwdCandidates": ["C:\\Work\\web\\acme", "C:\\Work\\web"],
+  "site": "WEB_ACM",
+  "mission": "Mission\\WEB_ACM\\PRO1"
+}

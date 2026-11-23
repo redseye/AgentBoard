@@ -1,0 +1,25 @@
+{
+  "id": "S-5e2b8c71",
+  "status": "active",
+  "source": "session",
+  "ticket": "",
+  "title": "Nightly invoice export: move to the new job runner",
+  "category": "",
+  "brand": "",
+  "cwd": "C:\\Work\\batch",
+  "mail": null,
+  "session": {
+    "sessionId": "5e2b8c71-0f4a-4d39-8c26-b17e9a3d5f02",
+    "name": "",
+    "lastActivity": "2026-11-20 16:05",
+    "statusAtRecord": "",
+    "transcript": "",
+    "tool": "codex"
+  },
+  "progress": "The export job runs under the new job runner on the test server; the output file is byte-for-byte the same as the old one for last week's data.",
+  "next": "Add the retry and alert settings, then schedule it next to the old job for one night to compare both files.",
+  "lastPrompt": "Compare the old and the new export for 2026-11-16 and list any difference.",
+  "createdAt": "2026-11-19 18:30",
+  "updatedAt": "2026-11-20 18:45",
+  "recordedAt": "2026-11-20 18:45"
+}

@@ -1,0 +1,26 @@
+# Demo data
+
+`demo\data` is a small, invented data folder for trying AgentBoard without setting anything up. Every task, ticket,
+company, mail address, folder and session in it is made up (Acme, Globex and Initech, `example.com`, tickets `TK-1xxxx`).
+
+From the repository root:
+
+```powershell
+dotnet run --project src\AgentBoard.App -c Release -- --root demo\data --dry-run
+```
+
+What it holds:
+
+- `tasks\`: four active tasks, four to start (two with a Mission folder, one added by hand) and three done.
+- `records\`: two day-end records with their summaries (`*.notes.json`).
+- `Mission\WEB_ACM\PRO1` and `Mission\BATCH_INI\PRO1`: an `INFO.TXT` each and a generated chart as the attachment.
+- `settings.json` and `categories.json`: neutral options and categories (mail search `from:example.com`).
+
+Keep `--dry-run`: the sessions are invented, so "Open selected" and "Start" should only show the command they would run.
+"Open selected" skips the invented sessions (their folders and transcripts do not exist), and "Start" reports a missing
+folder until you choose an existing one with "Browse…". Everything else still writes into this folder (Mark done, Add task, Save settings
+and so on); `git checkout -- demo/data` and `git clean -fd demo/data` put it back. "Fetch mail" and "Save day-end record"
+would call your own Claude Code for real (and record your real open sessions here), so do not press them on the demo.
+
+The folders in `categories.json` (`C:\Work\...`) do not need to exist. See [docs/configuration.md](../docs/configuration.md)
+for what each file holds.

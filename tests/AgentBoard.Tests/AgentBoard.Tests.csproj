@@ -1,0 +1,32 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="coverlet.collector" Version="6.0.4" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AgentBoard.Core\AgentBoard.Core.csproj" />
+    <!-- View-model tests (no window is created). -->
+    <ProjectReference Include="..\..\src\AgentBoard.App\AgentBoard.App.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The live tests use the same prompt files the app ships. -->
+    <Content Include="..\..\src\AgentBoard.App\Prompts\**\*.md;..\..\src\AgentBoard.App\Prompts\**\*.json;..\..\src\AgentBoard.App\Prompts\**\*.txt" Link="Prompts\%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

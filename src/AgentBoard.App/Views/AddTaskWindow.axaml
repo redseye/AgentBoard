@@ -1,0 +1,92 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:AgentBoard.App.ViewModels"
+        xmlns:ctl="using:AgentBoard.App.Controls"
+        xmlns:l="using:AgentBoard.App"
+        x:Class="AgentBoard.App.Views.AddTaskWindow"
+        x:DataType="vm:AddTaskViewModel"
+        Icon="/Assets/app.ico" Title="{l:Tr ui.addTask.windowTitle}"
+        Width="580" SizeToContent="Height" CanResize="False" ShowInTaskbar="False"
+        WindowStartupLocation="CenterOwner">
+  <!-- Same frame as the confirm and message windows: margins, buttons bottom-right, one primary button. -->
+  <DockPanel Margin="20,18,20,16">
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Spacing="8" Margin="0,18,0,0">
+      <Button x:Name="SaveButton" Classes="primary" MinWidth="76" HorizontalContentAlignment="Center">
+        <StackPanel Orientation="Horizontal" Spacing="8">
+          <ctl:Icon Data="{DynamicResource Icon.Add}" Width="16" Height="16"/>
+          <TextBlock Text="{l:Tr ui.addTask.add}" VerticalAlignment="Center"/>
+        </StackPanel>
+      </Button>
+      <Button x:Name="CancelButton" Content="{l:Tr ui.common.cancel}" MinWidth="76" HorizontalContentAlignment="Center" IsCancel="True"/>
+    </StackPanel>
+
+    <StackPanel Spacing="14">
+      <StackPanel Spacing="2">
+        <TextBlock Text="{l:Tr ui.addTask.heading}" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="SemiBold"/>
+        <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr ui.addTask.intro}"/>
+      </StackPanel>
+
+      <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+        <!-- The label column grows for longer labels (English) but is never narrower than 88. -->
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="Auto" MinWidth="88"/>
+          <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <!-- Title -->
+        <TextBlock Grid.Row="0" Classes="caption" Text="{l:Tr ui.addTask.title}" Margin="0,8,12,0" VerticalAlignment="Top"/>
+        <StackPanel Grid.Row="0" Grid.Column="1" Spacing="3" Margin="0,0,0,12">
+          <TextBox x:Name="TitleBox" Text="{Binding Title}" Classes.invalid="{Binding HasTitleError}" PlaceholderText="{l:Tr ui.addTask.titlePlaceholder}"/>
+          <TextBlock Classes="error" Text="{Binding TitleError}" IsVisible="{Binding HasTitleError}"/>
+        </StackPanel>
+
+        <!-- Ticket -->
+        <TextBlock Grid.Row="1" Classes="caption" Text="{l:Tr ui.addTask.ticket}" Margin="0,8,12,0" VerticalAlignment="Top"/>
+        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="3" Margin="0,0,0,12">
+          <TextBox Text="{Binding Ticket}" Classes.invalid="{Binding HasTicketError}" MaxLength="40" HorizontalAlignment="Left" Width="260"
+                   FontFamily="{DynamicResource MonoFont}" PlaceholderText="{Binding TicketPlaceholder}"/>
+          <TextBlock Classes="error" Text="{Binding TicketError}" IsVisible="{Binding HasTicketError}"/>
+          <TextBlock Classes="caption" IsVisible="{Binding !HasTicketError}" TextWrapping="Wrap"
+                     Text="{l:Tr ui.addTask.ticketHint}"/>
+        </StackPanel>
+
+        <!-- Category / brand -->
+        <TextBlock Grid.Row="2" Classes="caption" Text="{l:Tr ui.addTask.category}" Margin="0,8,12,0" VerticalAlignment="Top"/>
+        <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="Auto,Auto,Auto" Margin="0,0,0,12">
+          <ComboBox Grid.Column="0" MinWidth="160" ItemsSource="{Binding Categories}" SelectedItem="{Binding Category}"/>
+          <TextBlock Grid.Column="1" Classes="caption" Text="{l:Tr ui.addTask.brand}" Margin="18,0,12,0" VerticalAlignment="Center"/>
+          <ComboBox Grid.Column="2" MinWidth="160" ItemsSource="{Binding Brands}" SelectedItem="{Binding Brand}" IsEnabled="{Binding HasBrands}"
+                    PlaceholderText="{l:Tr ui.addTask.noBrands}">
+            <ComboBox.ItemTemplate>
+              <DataTemplate x:DataType="vm:Choice">
+                <TextBlock Text="{Binding Label}"/>
+              </DataTemplate>
+            </ComboBox.ItemTemplate>
+          </ComboBox>
+        </Grid>
+
+        <!-- Working folder -->
+        <TextBlock Grid.Row="3" Classes="caption" Text="{l:Tr ui.addTask.folder}" Margin="0,8,12,0" VerticalAlignment="Top"/>
+        <StackPanel Grid.Row="3" Grid.Column="1" Spacing="3" Margin="0,0,0,12">
+          <Grid ColumnDefinitions="*,Auto">
+            <ComboBox IsEditable="True" HorizontalAlignment="Stretch" ItemsSource="{Binding FolderChoices}" Text="{Binding FolderText}"
+                      PlaceholderText="{l:Tr ui.addTask.folderPlaceholder}"/>
+            <Button Grid.Column="1" Margin="8,0,0,0" Command="{Binding BrowseCommand}" ToolTip.Tip="{l:Tr ui.common.browseTip}">
+              <StackPanel Orientation="Horizontal" Spacing="6">
+                <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="16" Height="16"/>
+                <TextBlock Text="{l:Tr ui.common.browse}" VerticalAlignment="Center"/>
+              </StackPanel>
+            </Button>
+          </Grid>
+          <TextBlock Classes="error" Text="{Binding FolderError}" IsVisible="{Binding HasFolderError}"/>
+        </StackPanel>
+
+        <!-- Description -->
+        <TextBlock Grid.Row="4" Classes="caption" Text="{l:Tr ui.addTask.description}" Margin="0,8,12,0" VerticalAlignment="Top"/>
+        <TextBox Grid.Row="4" Grid.Column="1" Text="{Binding Description}" AcceptsReturn="True" TextWrapping="Wrap" Height="112"
+                 VerticalContentAlignment="Top" PlaceholderText="{l:Tr ui.addTask.descriptionPlaceholder}"/>
+      </Grid>
+
+      <TextBlock Classes="error" Text="{Binding SaveError}" IsVisible="{Binding HasSaveError}"/>
+    </StackPanel>
+  </DockPanel>
+</Window>

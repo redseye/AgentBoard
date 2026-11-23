@@ -1,0 +1,121 @@
+<!--
+  The visual system: every colour the app uses, per theme, plus spacing, radii and type sizes.
+  Accent: indigo #4F46E5 (white text on it: 6.3:1). Neutrals: zinc-like greys. Text colours are chosen for at least
+  4.5:1 against the surfaces they sit on, in both themes.
+-->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <ResourceDictionary.ThemeDictionaries>
+
+    <ResourceDictionary x:Key="Light">
+      <SolidColorBrush x:Key="WindowBrush" Color="#F6F6F8"/>
+      <SolidColorBrush x:Key="RailBrush" Color="#EFEFF2"/>
+      <SolidColorBrush x:Key="SurfaceBrush" Color="#FFFFFF"/>
+      <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#F3F3F6"/>
+      <SolidColorBrush x:Key="SurfaceSelectedBrush" Color="#ECEDFD"/>
+      <SolidColorBrush x:Key="SurfaceSunkenBrush" Color="#F4F4F6"/>
+      <SolidColorBrush x:Key="BorderBrush" Color="#E2E2E7"/>
+      <SolidColorBrush x:Key="BorderStrongBrush" Color="#CDCDD4"/>
+      <SolidColorBrush x:Key="SeparatorBrush" Color="#EDEDF1"/>
+      <SolidColorBrush x:Key="TextPrimaryBrush" Color="#18181B"/>
+      <SolidColorBrush x:Key="TextSecondaryBrush" Color="#4C4C55"/>
+      <SolidColorBrush x:Key="TextTertiaryBrush" Color="#686871"/>
+      <SolidColorBrush x:Key="TextDisabledBrush" Color="#8E8E97"/>
+      <SolidColorBrush x:Key="AccentBrush" Color="#4F46E5"/>
+      <SolidColorBrush x:Key="AccentHoverBrush" Color="#4338CA"/>
+      <SolidColorBrush x:Key="AccentPressedBrush" Color="#3730A3"/>
+      <SolidColorBrush x:Key="AccentTextBrush" Color="#4338CA"/>
+      <SolidColorBrush x:Key="AccentSubtleBrush" Color="#EEF0FE"/>
+      <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF"/>
+      <SolidColorBrush x:Key="AccentDisabledBrush" Color="#DCDDF5"/>
+      <SolidColorBrush x:Key="OnAccentDisabledBrush" Color="#6E70A8"/>
+      <SolidColorBrush x:Key="DangerTextBrush" Color="#B42318"/>
+      <SolidColorBrush x:Key="DangerBorderBrush" Color="#E5484D"/>
+      <SolidColorBrush x:Key="CodeBackgroundBrush" Color="#F4F4F6"/>
+      <SolidColorBrush x:Key="CodeTextBrush" Color="#3F3F46"/>
+      <!-- state pills: background, text, dot -->
+      <SolidColorBrush x:Key="RunningBgBrush" Color="#DCFCE7"/>
+      <SolidColorBrush x:Key="RunningFgBrush" Color="#166534"/>
+      <SolidColorBrush x:Key="RunningDotBrush" Color="#16A34A"/>
+      <SolidColorBrush x:Key="NeutralBgBrush" Color="#F0F0F3"/>
+      <SolidColorBrush x:Key="NeutralFgBrush" Color="#4C4C55"/>
+      <SolidColorBrush x:Key="NeutralDotBrush" Color="#9B9BA4"/>
+      <SolidColorBrush x:Key="WarnBgBrush" Color="#FEF3C7"/>
+      <SolidColorBrush x:Key="WarnFgBrush" Color="#92400E"/>
+      <SolidColorBrush x:Key="WarnDotBrush" Color="#D97706"/>
+      <SolidColorBrush x:Key="WarnBorderBrush" Color="#F6D58A"/>
+      <!-- per-tool accents: tag background and text -->
+      <SolidColorBrush x:Key="ToolClaudeBgBrush" Color="#FFEDD5"/>
+      <SolidColorBrush x:Key="ToolClaudeFgBrush" Color="#9A3412"/>
+      <SolidColorBrush x:Key="ToolCodexBgBrush" Color="#CCFBF1"/>
+      <SolidColorBrush x:Key="ToolCodexFgBrush" Color="#115E59"/>
+      <SolidColorBrush x:Key="ToolAgyBgBrush" Color="#DBEAFE"/>
+      <SolidColorBrush x:Key="ToolAgyFgBrush" Color="#1E40AF"/>
+      <SolidColorBrush x:Key="ToolOpenCodeBgBrush" Color="#F3E8FF"/>
+      <SolidColorBrush x:Key="ToolOpenCodeFgBrush" Color="#6B21A8"/>
+    </ResourceDictionary>
+
+    <ResourceDictionary x:Key="Dark">
+      <SolidColorBrush x:Key="WindowBrush" Color="#141417"/>
+      <SolidColorBrush x:Key="RailBrush" Color="#19191D"/>
+      <SolidColorBrush x:Key="SurfaceBrush" Color="#1E1E23"/>
+      <SolidColorBrush x:Key="SurfaceHoverBrush" Color="#26262C"/>
+      <SolidColorBrush x:Key="SurfaceSelectedBrush" Color="#2A2B48"/>
+      <SolidColorBrush x:Key="SurfaceSunkenBrush" Color="#18181C"/>
+      <SolidColorBrush x:Key="BorderBrush" Color="#2E2E35"/>
+      <SolidColorBrush x:Key="BorderStrongBrush" Color="#45454E"/>
+      <SolidColorBrush x:Key="SeparatorBrush" Color="#28282E"/>
+      <SolidColorBrush x:Key="TextPrimaryBrush" Color="#F4F4F5"/>
+      <SolidColorBrush x:Key="TextSecondaryBrush" Color="#BDBDC6"/>
+      <SolidColorBrush x:Key="TextTertiaryBrush" Color="#9A9AA5"/>
+      <SolidColorBrush x:Key="TextDisabledBrush" Color="#6E6E78"/>
+      <SolidColorBrush x:Key="AccentBrush" Color="#4F46E5"/>
+      <SolidColorBrush x:Key="AccentHoverBrush" Color="#5B53EC"/>
+      <SolidColorBrush x:Key="AccentPressedBrush" Color="#4338CA"/>
+      <SolidColorBrush x:Key="AccentTextBrush" Color="#A5B4FC"/>
+      <SolidColorBrush x:Key="AccentSubtleBrush" Color="#25264A"/>
+      <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF"/>
+      <SolidColorBrush x:Key="AccentDisabledBrush" Color="#2C2D45"/>
+      <SolidColorBrush x:Key="OnAccentDisabledBrush" Color="#8B8DC0"/>
+      <SolidColorBrush x:Key="DangerTextBrush" Color="#FF8A80"/>
+      <SolidColorBrush x:Key="DangerBorderBrush" Color="#E5484D"/>
+      <SolidColorBrush x:Key="CodeBackgroundBrush" Color="#17171B"/>
+      <SolidColorBrush x:Key="CodeTextBrush" Color="#D4D4DA"/>
+      <SolidColorBrush x:Key="RunningBgBrush" Color="#163021"/>
+      <SolidColorBrush x:Key="RunningFgBrush" Color="#86EFAC"/>
+      <SolidColorBrush x:Key="RunningDotBrush" Color="#22C55E"/>
+      <SolidColorBrush x:Key="NeutralBgBrush" Color="#2A2A31"/>
+      <SolidColorBrush x:Key="NeutralFgBrush" Color="#D4D4DA"/>
+      <SolidColorBrush x:Key="NeutralDotBrush" Color="#7C7C87"/>
+      <SolidColorBrush x:Key="WarnBgBrush" Color="#3A2A0E"/>
+      <SolidColorBrush x:Key="WarnFgBrush" Color="#FCD34D"/>
+      <SolidColorBrush x:Key="WarnDotBrush" Color="#F59E0B"/>
+      <SolidColorBrush x:Key="WarnBorderBrush" Color="#6B4E12"/>
+      <SolidColorBrush x:Key="ToolClaudeBgBrush" Color="#3A2416"/>
+      <SolidColorBrush x:Key="ToolClaudeFgBrush" Color="#FDBA74"/>
+      <SolidColorBrush x:Key="ToolCodexBgBrush" Color="#0F2E2B"/>
+      <SolidColorBrush x:Key="ToolCodexFgBrush" Color="#5EEAD4"/>
+      <SolidColorBrush x:Key="ToolAgyBgBrush" Color="#172554"/>
+      <SolidColorBrush x:Key="ToolAgyFgBrush" Color="#93C5FD"/>
+      <SolidColorBrush x:Key="ToolOpenCodeBgBrush" Color="#2E1A47"/>
+      <SolidColorBrush x:Key="ToolOpenCodeFgBrush" Color="#D8B4FE"/>
+    </ResourceDictionary>
+
+  </ResourceDictionary.ThemeDictionaries>
+
+  <!-- Type: Segoe UI Variable / Segoe UI for Latin, Microsoft JhengHei UI for Chinese; unknown names are skipped on other OSes. -->
+  <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI, Microsoft JhengHei UI, PingFang TC, Noto Sans CJK TC</FontFamily>
+  <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas, Menlo, Microsoft JhengHei UI</FontFamily>
+  <x:Double x:Key="FontSizeCaption">12</x:Double>
+  <x:Double x:Key="FontSizeBody">13.5</x:Double>
+  <x:Double x:Key="FontSizeSubtitle">16</x:Double>
+  <x:Double x:Key="FontSizeTitle">22</x:Double>
+
+  <!-- Spacing (4/8 scale) and radii. -->
+  <Thickness x:Key="PagePadding">24,18,24,14</Thickness>
+  <Thickness x:Key="CardPadding">16,14</Thickness>
+  <CornerRadius x:Key="RadiusSmall">4</CornerRadius>
+  <CornerRadius x:Key="RadiusMedium">6</CornerRadius>
+  <CornerRadius x:Key="RadiusLarge">8</CornerRadius>
+  <CornerRadius x:Key="RadiusPill">10</CornerRadius>
+</ResourceDictionary>

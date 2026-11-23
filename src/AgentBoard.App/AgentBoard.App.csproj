@@ -1,0 +1,39 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>AgentBoard</AssemblyName>
+    <RootNamespace>AgentBoard.App</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
+    <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Avalonia" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
+    <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.6" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\AgentBoard.Core\AgentBoard.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Every text the UI shows lives in these files, one per language with the same keys (no UI text in .cs or .axaml). -->
+    <EmbeddedResource Include="Assets\strings.zh-TW.json" LogicalName="AgentBoard.strings.zh-TW.json" WithCulture="false" />
+    <EmbeddedResource Include="Assets\strings.en.json" LogicalName="AgentBoard.strings.en.json" WithCulture="false" />
+    <!-- App icon: an indigo rounded square with a check mark (generated, 16/32/48/256 px). -->
+    <AvaloniaResource Include="Assets\app.ico" />
+    <!-- Prompt and template data, read from next to the exe: Prompts\<language>\ (zh-TW and en; folder-guide.txt is the data folder guide). -->
+    <None Remove="Prompts\**" />
+    <Content Include="Prompts\**\*.md;Prompts\**\*.json;Prompts\**\*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- Neutral examples of the two user files (rules and settings), shipped next to the exe in Samples\. -->
+    <Content Include="Samples\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
+</Project>

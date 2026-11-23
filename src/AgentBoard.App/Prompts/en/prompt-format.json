@@ -1,0 +1,10 @@
+{
+  "listSeparator": ", ",
+  "lastSeparator": " and ",
+  "numbers": ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"],
+  "category": "  - `{name}`: {description}",
+  "categoryBare": "  - `{name}`",
+  "brand": "`{code}` ({details})",
+  "brandBare": "`{code}`",
+  "detailSeparator": "; "
+}

@@ -1,0 +1,61 @@
+﻿Ticket: TK-10436
+Subject: TK-10436 October sales report: totals are lower than the dashboard
+Sender: finance@example.com
+Date: 2026-11-22
+Gmail thread ID: 19a41b7c9e0d2f68
+Site: BATCH_INI
+Prepared: 2026-11-22 08:48 (by AgentBoard while fetching mail; the task spec was written by Claude from the mail, the original mail and the attachments are kept as they were)
+
+==================== Task spec ====================
+
+# Task spec: October sales report totals are lower than the dashboard
+
+## Goal
+The monthly sales report and the dashboard give the same totals for October.
+
+## Background
+- Initech finance sees about 3% less in the monthly report than on the dashboard.
+- Almost all of the difference is in the last week of the month (see the attached chart).
+
+## Requirements
+
+### Functional requirements
+1. [ ] Find which orders of the last week are missing from the report.
+2. [ ] Fix the report query so that it includes them.
+3. [ ] Re-run the October report and send it to finance.
+
+## Technical spec
+
+### Files / modules involved
+- The monthly sales report job and its query
+
+## Constraints and rules
+- Do not change the dashboard; it is the reference.
+
+## Acceptance criteria
+1. [ ] The October totals of the report and the dashboard match per week.
+
+## Notes (optional)
+A likely cause is the end date of the month being compared as a date and time (31 Oct 00:00).
+
+==================== Original mail ====================
+
+---------- Message 1 ----------
+Sender: Initech Finance <finance@example.com>
+Date: 2026-11-22 08:12
+Subject: TK-10436 October sales report: totals are lower than the dashboard
+
+Hi,
+
+the October sales report shows lower totals than the dashboard, about 3% overall,
+and most of it in the last week. The chart compares both per week.
+
+We need the corrected report before the month-end meeting on Thursday.
+
+Best regards,
+Initech Finance
+
+==================== Attachments and pictures ====================
+
+Saved in this folder:
+- october-report-vs-dashboard.png (13,566 bytes)

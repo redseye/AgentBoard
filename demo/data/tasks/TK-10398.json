@@ -1,0 +1,32 @@
+{
+  "id": "TK-10398",
+  "status": "active",
+  "source": "mail",
+  "ticket": "TK-10398",
+  "title": "Sign-up: add an email confirmation step",
+  "category": "WEB",
+  "brand": "GLX",
+  "cwd": "C:\\Work\\web\\globex",
+  "mail": {
+    "threadId": "19a1b5d93c0e2a47",
+    "subject": "TK-10398 Partner sign-up needs email confirmation",
+    "from": "partners@example.com",
+    "date": "2026-11-14",
+    "summary": "Globex wants new partner accounts to stay inactive until the address is confirmed through a link that expires after 24 hours."
+  },
+  "session": {
+    "sessionId": "3a9d6f10-82c4-4b57-a1e3-6d0b9c2f8e44",
+    "name": "signup-confirm",
+    "lastActivity": "2026-11-19 17:52",
+    "statusAtRecord": "idle",
+    "transcript": "",
+    "tool": "claude"
+  },
+  "progress": "The confirmation token table and the mail template are done; the link handler activates the account and is covered by tests.",
+  "next": "Block sign-in for unconfirmed accounts with a clear message and a \"send the link again\" button.",
+  "lastPrompt": "Write the tests for an expired link and for a link that was already used.",
+  "createdAt": "2026-11-14 10:30",
+  "updatedAt": "2026-11-19 18:30",
+  "recordedAt": "2026-11-19 18:30",
+  "cwdCandidates": ["C:\\Work\\web\\globex", "C:\\Work\\web"]
+}

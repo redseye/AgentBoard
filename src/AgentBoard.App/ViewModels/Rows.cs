@@ -1,0 +1,361 @@
+using System.Globalization;
+using CommunityToolkit.Mvvm.ComponentModel;
+using AgentBoard.Core;
+using AgentBoard.Core.Platform;
+using AgentBoard.Core.Providers;
+
+namespace AgentBoard.App.ViewModels;
+
+/// <summary>Which per-tool accent a tag uses (the styles key on these flags).</summary>
+public abstract class ToolTagged(string toolId) : ObservableObject
+{
+    public string ToolId { get; } = toolId;
+    public bool IsClaude => ToolId == ToolIds.Claude;
+    public bool IsCodex => ToolId == ToolIds.Codex;
+    public bool IsAgy => ToolId == ToolIds.Antigravity;
+    public bool IsOpenCode => ToolId == ToolIds.OpenCode;
+}
+
+/// <summary>One entry of a Mission folder as a detail panel lists it (folders end with a backslash).</summary>
+public sealed record MissionFileItem(string Name, string Size);
+
+/// <summary>A task's Mission folder for the detail panels: its path and what is in it (top level).</summary>
+public sealed class MissionView
+{
+    const int MaxEntries = 60;
+
+    public MissionView(string? folder, string relative = "")
+    {
+        Folder = folder ?? "";
+        Relative = folder is null ? "" : relative.Length > 0 ? relative : folder;
+        if (folder is null) return;
+        try
+        {
+            var dir = new DirectoryInfo(folder);
+            Files = dir.EnumerateDirectories().OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase).Select(d => new MissionFileItem(d.Name + "\\", ""))
+                .Concat(dir.EnumerateFiles().OrderBy(f => f.Name.Equals(MissionFolders.InfoFileName, StringComparison.OrdinalIgnoreCase) ? 0 : 1)
+                    .ThenBy(f => f.Name, StringComparer.OrdinalIgnoreCase).Select(f => new MissionFileItem(f.Name, SizeText(f.Length))))
+                .Take(MaxEntries).ToList();
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { Files = []; }
+    }
+
+    public string Folder { get; }
+
+    /// <summary>The folder as the task records it (Mission\site\PRO&lt;n&gt;), shorter to show than the full path.</summary>
+    public string Relative { get; }
+    public bool HasMission => Folder.Length > 0;
+    public IReadOnlyList<MissionFileItem> Files { get; } = [];
+
+    static string SizeText(long bytes) => bytes switch
+    {
+        < 1024 => Strings.Current.Format("size.bytes", bytes.ToString(CultureInfo.InvariantCulture)),
+        < 1024 * 1024 => Strings.Current.Format("size.kb", (bytes / 1024.0).ToString("0.#", CultureInfo.InvariantCulture)),
+        _ => Strings.Current.Format("size.mb", (bytes / 1024.0 / 1024.0).ToString("0.#", CultureInfo.InvariantCulture)),
+    };
+}
+
+/// <summary>One row of the active list, plus what its detail panel shows.</summary>
+public sealed partial class ActiveRow : ToolTagged
+{
+    readonly Action _tickChanged;
+
+    public ActiveRow(PmTask task, string toolName, Strings s, Action tickChanged, string? missionFolder = null) : base(task.Session?.Tool ?? "")
+    {
+        _tickChanged = tickChanged;
+        Mission = new MissionView(missionFolder, task.Mission);
+        Task = task;
+        var title = BoardRules.TitleOf(task) ?? s.Get("untitled");
+        Title = BoardRules.OneLine(title);
+        Next = BoardRules.OneLine(task.Next);
+        Folder = BoardRules.ShortFolder(task.Cwd);
+        LastActivity = task.Session?.LastActivity ?? "";
+        ToolName = task.Session is null ? "" : toolName;
+        FullTitle = title;
+        // The working folder's button: only an existing directory opens; otherwise the tooltip says why.
+        CanOpenFolder = IFolderOpener.ExistingDirectory(task.Cwd) is not null;
+        OpenFolderTip = CanOpenFolder ? s.Get("ui.active.openFolder") : FolderRefusal(task.Cwd, s);
+    }
+
+    /// <summary>Why a working folder that is not an existing directory cannot be opened: none recorded, or it no longer exists.</summary>
+    public static string FolderRefusal(string cwd, Strings s) =>
+        string.IsNullOrWhiteSpace(cwd) ? s.Get("ui.active.noFolder") : s.Format("ui.active.folderMissing", cwd);
+
+    public PmTask Task { get; }
+    public MissionView Mission { get; }
+    public string Id => Task.Id;
+    public string SessionId => Task.Session?.SessionId ?? "";
+    public string Ticket => Task.Ticket;
+    public bool HasTicket => Ticket.Length > 0;
+    public bool HasTool => ToolName.Length > 0;
+    public string Title { get; }
+    public string Next { get; }
+    public string Folder { get; }
+    public string LastActivity { get; }
+    public string ToolName { get; }
+
+    public string FullTitle { get; }
+    public string Cwd => Task.Cwd;
+    public bool CanOpenFolder { get; }
+    public string OpenFolderTip { get; }
+    public string Progress => Task.Progress;
+    public string NextText => Task.Next;
+    public string LastPrompt => Task.LastPrompt;
+    public string SessionName => Task.Session?.Name ?? "";
+    public string RecordedAt => Task.RecordedAt;
+    public bool HasProgress => Progress.Length > 0;
+    public bool HasNext => NextText.Length > 0;
+    public bool HasLastPrompt => LastPrompt.Length > 0;
+
+    [ObservableProperty] private bool _isChecked;
+    [ObservableProperty] private bool _canTick;
+    [ObservableProperty] private RunState _state;
+    [ObservableProperty] private string _stateText = "";
+
+    public bool IsRunningState => State == RunState.Running;
+    public bool IsUnknownState => State == RunState.Unknown;
+
+    partial void OnStateChanged(RunState value)
+    {
+        OnPropertyChanged(nameof(IsRunningState));
+        OnPropertyChanged(nameof(IsUnknownState));
+    }
+
+    partial void OnIsCheckedChanged(bool value)
+    {
+        // Only a task with a session that is not known to be open can be ticked.
+        if (value && !CanTick) { IsChecked = false; return; }
+        _tickChanged();
+    }
+
+    /// <summary>Running, closed, or unknown when the tool cannot detect running sessions; shown as a pill with a word.</summary>
+    public void SetState(RunState state, Strings s)
+    {
+        State = state;
+        CanTick = BoardRules.CanTick(Task, state);
+        StateText = s.Get(state switch { RunState.Running => "stateRunning", RunState.Unknown => "stateUnknown", _ => "stateClosed" });
+        if (!CanTick) IsChecked = false;
+    }
+}
+
+/// <summary>
+/// One row of the pending list, plus what its detail panel shows. A task added by hand has no mail: it shows
+/// "added by hand" where the sender would be, its creation date, and its description instead of a mail summary
+/// (both, once a mail with its ticket has been attached).
+/// </summary>
+public sealed class PendingRow(PmTask task, Strings s, string? missionFolder = null)
+{
+    public PmTask Task { get; } = task;
+    public MissionView Mission { get; } = new(missionFolder, task.Mission);
+    public string Id => Task.Id;
+    public string Ticket => Task.Ticket;
+    public bool HasTicket => Ticket.Length > 0;
+    public string Title { get; } = BoardRules.OneLine(BoardRules.TitleOf(task) ?? s.Get("untitled"));
+    public string Category => Task.Category;
+    public bool HasCategory => Category.Length > 0;
+    public string Brand => Task.Brand;
+    public bool HasBrand => Brand.Length > 0;
+    public bool IsManual => Task.IsManual;
+    public bool HasMail => Task.Mail is not null;
+
+    /// <summary>The list's date column: the mail date, else the day the task was created.</summary>
+    public string Date { get; } = BoardRules.DateOf(task);
+
+    /// <summary>The list's second line: the sender, or "added by hand".</summary>
+    public string From { get; } = task.Mail is not null ? BoardRules.OneLine(task.Mail.From) : task.IsManual ? s.Get("manualSource") : "";
+
+    public string Summary => Task.Mail?.Summary ?? "";
+    public bool HasSummary => Summary.Length > 0;
+    public string Subject { get; } = task.Mail is { Subject.Length: > 0 } m ? m.Subject : BoardRules.TitleOf(task) ?? s.Get("untitled");
+    public string FromFull { get; } = task.Mail is not null ? task.Mail.From : task.IsManual ? s.Get("manualSource") : "";
+
+    /// <summary>The detail line's date: the mail date, or "created on" with the creation time.</summary>
+    public string DateDetail { get; } = task.Mail is not null ? task.Mail.Date : s.Format("createdOn", task.CreatedAt);
+
+    public string Description => Task.Description;
+    public bool HasDescription => Description.Length > 0;
+    public bool ShowDescription => IsManual || HasDescription;
+    public bool ShowMailSummary => HasMail || !IsManual;
+}
+
+/// <summary>A value in a choice list with the text it is shown as.</summary>
+public sealed record Choice(string Value, string Label)
+{
+    public override string ToString() => Label;
+}
+
+/// <summary>One shutdown record on the records page (date, time, session count) and its sessions.</summary>
+public sealed class RecordRow
+{
+    public RecordRow(ShutdownRecord record, Func<string, string> toolName, Strings s)
+    {
+        Record = record;
+        DateText = record.Time.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+        TimeText = record.Time.ToString("HH:mm", CultureInfo.InvariantCulture);
+        CountText = s.Count("recordSessions", record.Sessions.Count);
+        Header = s.Format("recordHeader", DateText, TimeText);
+        FileName = System.IO.Path.GetFileName(record.Path);
+        FileText = s.Count("recordFile", record.Sessions.Count, FileName);
+        Sessions = record.Sessions.Select(x => new RecordSessionRow(x, toolName(x.Tool), s, record.HasNotes)).ToList();
+    }
+
+    public ShutdownRecord Record { get; }
+    public string Path => Record.Path;
+    public string DateText { get; }
+    public string TimeText { get; }
+    public string CountText { get; }
+    public string Header { get; }
+    public string FileName { get; }
+    public string FileText { get; }
+    public bool HasNotes => Record.HasNotes;
+    public bool HasSessions => Sessions.Count > 0;
+    public IReadOnlyList<RecordSessionRow> Sessions { get; }
+}
+
+/// <summary>One session of a shutdown record: what it was, and its topic / progress / next step when summarised.</summary>
+public sealed class RecordSessionRow : ToolTagged
+{
+    public RecordSessionRow(RecordedSession session, string toolName, Strings s, bool recordHasNotes) : base(session.Tool)
+    {
+        ToolName = toolName;
+        Name = session.Name;
+        Cwd = session.Cwd;
+        LastActivity = session.LastActivity;
+        var status = session.Status.Trim();
+        StateText = status.Length == 0 ? "" : s.Find("recordState." + status.ToLowerInvariant()) ?? status;
+        IsBusyState = string.Equals(status, "busy", StringComparison.OrdinalIgnoreCase);
+        Topic = session.Note?.Topic ?? "";
+        Progress = session.Note?.Progress ?? "";
+        Next = session.Note?.Next ?? "";
+        HasNote = session.Note is not null;
+        Title = session.Title.Length > 0 ? session.Title : BoardRules.OneLine(session.FirstPrompt);
+        LastPrompt = session.LastPrompt;
+        MissingNote = recordHasNotes && !HasNote;
+    }
+
+    public string ToolName { get; }
+    public string Name { get; }
+    public bool HasName => Name.Length > 0;
+    public string Cwd { get; }
+    public bool HasCwd => Cwd.Length > 0;
+    public string LastActivity { get; }
+    public bool HasLastActivity => LastActivity.Length > 0;
+    public string StateText { get; }
+    public bool HasState => StateText.Length > 0;
+    public bool IsBusyState { get; }
+
+    public bool HasNote { get; }
+    public bool NoNote => !HasNote;
+    public string Topic { get; }
+    public string Progress { get; }
+    public string Next { get; }
+    public bool HasTopic => Topic.Length > 0;
+    public bool HasProgress => Progress.Length > 0;
+    public bool HasNext => Next.Length > 0;
+
+    /// <summary>What the snapshot itself has, shown when there is no note.</summary>
+    public string Title { get; }
+    public bool HasTitle => Title.Length > 0;
+    public string LastPrompt { get; }
+    public bool HasLastPrompt => LastPrompt.Length > 0;
+
+    /// <summary>The record has notes, but none for this session (the record-wide banner covers a record without notes).</summary>
+    public bool MissingNote { get; }
+}
+
+/// <summary>One row of the done list.</summary>
+public sealed class DoneRow(PmTask task, Strings s)
+{
+    public PmTask Task { get; } = task;
+    public string Id => Task.Id;
+    public string Ticket => Task.Ticket;
+    public bool HasTicket => Ticket.Length > 0;
+    public string Title { get; } = BoardRules.OneLine(BoardRules.TitleOf(task) ?? s.Get("untitled"));
+    public string Folder => BoardRules.ShortFolder(Task.Cwd);
+    public string DoneAt => Task.UpdatedAt;
+}
+
+/// <summary>A tool in a choice list (start row, default tool).</summary>
+public sealed record ToolChoice(string Id, string Name)
+{
+    public override string ToString() => Name;
+}
+
+/// <summary>One capability line on a tool card: supported (check), not supported (cross) or not applicable (dash).</summary>
+public sealed record CapabilityItem(string Text, bool Supported, bool NotApplicable)
+{
+    public bool Missing => !Supported && !NotApplicable;
+}
+
+/// <summary>One tool on the settings page.</summary>
+public sealed partial class ToolRow : ToolTagged
+{
+    readonly Action _changed;
+    readonly Strings _s;
+
+    public ToolRow(IAgentProvider provider, ToolDetection detection, ToolSettings settings, Strings s, Action changed) : base(provider.Id)
+    {
+        _changed = changed;
+        _s = s;
+        DisplayName = provider.DisplayName;
+        Detected = detection.Detected;
+        ProfilePath = detection.ProfilePath;
+        PathText = detection.FoundExecutable ?? s.Get("noExe");
+        OverrideText = detection.OverridePath is null ? ""
+            : s.Format(detection.OverrideExists ? "overrideOk" : "overrideMissing", detection.OverridePath);
+        var c = provider.Capabilities;
+        Capabilities =
+        [
+            new(s.Get("capListSessions"), c.ListSessions, false),
+            new(s.Get("capDetectRunning"), c.DetectRunning, false),
+            new(s.Get("capResume"), c.Resume, false),
+            new(s.Get("capStart"), c.StartWithPrompt, false),
+            new(s.Get("capPreset"), c.PresetSessionId, !c.StartWithPrompt),
+        ];
+        NoteText = s.Find("toolNote." + provider.Id) ?? "";
+        Enabled = settings.Enabled && detection.Detected;
+        Executable = settings.Executable;
+        ExtraArguments = settings.ExtraArguments;
+        _ready = true;
+    }
+
+    readonly bool _ready;
+
+    public string Id => ToolId;
+    public string DisplayName { get; }
+    public bool Detected { get; }
+    public string ProfilePath { get; }
+    public string PathText { get; }
+    public string OverrideText { get; }
+    public bool HasOverrideText => OverrideText.Length > 0;
+    public IReadOnlyList<CapabilityItem> Capabilities { get; }
+    public string NoteText { get; }
+    public bool HasNote => NoteText.Length > 0;
+
+    [ObservableProperty] private bool _enabled;
+    [ObservableProperty] private string _executable = "";
+    [ObservableProperty] private string _extraArguments = "";
+    [ObservableProperty] private string _executableError = "";
+    [ObservableProperty] private string _argumentsError = "";
+
+    public bool HasExecutableError => ExecutableError.Length > 0;
+    public bool HasArgumentsError => ArgumentsError.Length > 0;
+    public bool IsValid => !HasExecutableError && !HasArgumentsError;
+
+    partial void OnEnabledChanged(bool value)
+    {
+        // An undetected tool cannot be enabled.
+        if (value && !Detected) { Enabled = false; return; }
+        if (_ready) _changed();
+    }
+
+    // Inline validation as the user types; saving checks again.
+    partial void OnExecutableChanged(string value) =>
+        ExecutableError = LaunchValidation.IsValidExecutablePath(value) ? "" : _s.Get("reasons." + ProviderReasons.BadExecutable);
+
+    partial void OnExtraArgumentsChanged(string value) =>
+        ArgumentsError = LaunchValidation.IsValidExtraArguments(value) ? "" : _s.Get("reasons." + ProviderReasons.BadArguments);
+
+    partial void OnExecutableErrorChanged(string value) => OnPropertyChanged(nameof(HasExecutableError));
+    partial void OnArgumentsErrorChanged(string value) => OnPropertyChanged(nameof(HasArgumentsError));
+}

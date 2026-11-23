@@ -1,0 +1,26 @@
+<Application xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="AgentBoard.App.App"
+             RequestedThemeVariant="Default">
+  <!-- "Default" follows the system light/dark setting; the theme command-line option overrides it (App.axaml.cs). -->
+
+  <Application.Resources>
+    <ResourceDictionary>
+      <ResourceDictionary.MergedDictionaries>
+        <ResourceInclude Source="/Styles/Theme.axaml"/>
+        <ResourceInclude Source="/Styles/Icons.axaml"/>
+      </ResourceDictionary.MergedDictionaries>
+    </ResourceDictionary>
+  </Application.Resources>
+
+  <Application.Styles>
+    <FluentTheme>
+      <!-- The built-in controls (toggles, check boxes, focus, progress) use the same indigo accent. -->
+      <FluentTheme.Palettes>
+        <ColorPaletteResources x:Key="Light" Accent="#4F46E5"/>
+        <ColorPaletteResources x:Key="Dark" Accent="#6366F1"/>
+      </FluentTheme.Palettes>
+    </FluentTheme>
+    <StyleInclude Source="/Styles/Controls.axaml"/>
+  </Application.Styles>
+</Application>

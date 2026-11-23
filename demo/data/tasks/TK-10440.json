@@ -1,0 +1,25 @@
+{
+  "id": "TK-10440",
+  "status": "pending",
+  "source": "mail",
+  "ticket": "TK-10440",
+  "title": "Export the customer list as CSV",
+  "category": "ADMIN",
+  "brand": "",
+  "cwd": "C:\\Work\\admin",
+  "mail": {
+    "threadId": "19a2e8d5f1c04b39",
+    "subject": "TK-10440 Export the customer list as CSV",
+    "from": "ops@example.com",
+    "date": "2026-11-20",
+    "summary": "The operations team needs a button in the back office that exports the filtered customer list as a CSV file."
+  },
+  "session": null,
+  "progress": "",
+  "next": "",
+  "lastPrompt": "",
+  "createdAt": "2026-11-20 11:15",
+  "updatedAt": "2026-11-20 11:15",
+  "recordedAt": "",
+  "cwdCandidates": ["C:\\Work\\admin"]
+}

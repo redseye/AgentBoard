@@ -1,0 +1,19 @@
+{
+  "layout": "Ticket: {{ticket}}\nSubject: {{subject}}\nSender: {{from}}\nDate: {{date}}\nGmail thread ID: {{threadId}}\nSite: {{site}}\nPrepared: {{createdAt}} (by AgentBoard while fetching mail; the task spec was written by Claude from the mail, the original mail and the attachments are kept as they were)\n\n==================== Task spec ====================\n\n{{spec}}\n\n==================== Original mail ====================\n\n{{original}}\n\n==================== Attachments and pictures ====================\n\n{{attachments}}\n",
+  "message": "---------- Message {{n}} ----------\nSender: {{from}}\nDate: {{date}}\nSubject: {{subject}}\n\n{{body}}\n\n",
+  "quoted": "(What follows quotes earlier messages, which are above; left out here.)",
+  "saved": "Saved in this folder:",
+  "savedLine": "- {{name}} ({{size}} bytes)",
+  "duplicates": "{{count}} more attachments had exactly the same content as a file above (for example a signature picture in every reply) and were not saved again.",
+  "notSaved": "Not saved:",
+  "notSavedLine": "- {{name}}: {{reason}}",
+  "none": "(This thread has no attachments or inline pictures.)",
+  "empty": "(none)",
+  "reasons": {
+    "raw-missing": "the raw content (RAW) of this message was not retrieved",
+    "raw-unreadable": "the raw content of this message could not be parsed",
+    "outside-allowed-folder": "the temporary location of the raw content was outside the allowed folder, so it was not read",
+    "unreadable": "the temporary file of the raw content could not be read (it may have been cleaned up)",
+    "write-failed": "writing the file failed"
+  }
+}

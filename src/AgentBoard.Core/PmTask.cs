@@ -1,0 +1,147 @@
+using System.Globalization;
+using System.Text.Json.Nodes;
+using AgentBoard.Core.Providers;
+
+namespace AgentBoard.Core;
+
+/// <summary>Timestamps as the task files and records store them.</summary>
+public static class PmTime
+{
+    public const string Pattern = "yyyy-MM-dd HH:mm";
+
+    public static string Format(DateTime time) => time.ToString(Pattern, CultureInfo.InvariantCulture);
+
+    public static string Now() => Format(DateTime.Now);
+}
+
+/// <summary>Task status values.</summary>
+public static class PmStatus
+{
+    public const string Pending = "pending";
+    public const string Active = "active";
+    public const string Done = "done";
+
+    public static bool Is(PmTask task, string status) => string.Equals(task.Status, status, StringComparison.OrdinalIgnoreCase);
+}
+
+/// <summary>
+/// One task file (Root\tasks\&lt;id&gt;.json). It wraps the parsed JSON object, so fields this code does not know about
+/// (cwdCandidates, anything added to the format later) and the property order survive a load/save round trip.
+/// Getters read like PowerShell's [string]$task.field: a missing or null field is ''.
+/// </summary>
+public sealed class PmTask(JsonObject json)
+{
+    public JsonObject Json { get; } = json;
+
+    /// <summary>A blank task in the store's exact shape: every standard field, in the stored order.</summary>
+    public static PmTask Create(string id, string source = "session", string status = PmStatus.Active)
+    {
+        var now = PmTime.Now();
+        return new PmTask(new JsonObject(PmJson.NodeOptions)
+        {
+            ["id"] = id, ["status"] = status, ["source"] = source, ["ticket"] = "", ["title"] = "", ["category"] = "", ["brand"] = "", ["cwd"] = "",
+            ["mail"] = null, ["session"] = null, ["progress"] = "", ["next"] = "", ["lastPrompt"] = "",
+            ["createdAt"] = now, ["updatedAt"] = now, ["recordedAt"] = "",
+        });
+    }
+
+    public string Id { get => Get("id"); set => Json["id"] = value; }
+    public string Status { get => Get("status"); set => Json["status"] = value; }
+    public string Source { get => Get("source"); set => Json["source"] = value; }
+    public string Ticket { get => Get("ticket"); set => Json["ticket"] = value; }
+    public string Title { get => Get("title"); set => Json["title"] = value; }
+    public string Category { get => Get("category"); set => Json["category"] = value; }
+    public string Brand { get => Get("brand"); set => Json["brand"] = value; }
+    public string Cwd { get => Get("cwd"); set => Json["cwd"] = value; }
+    public string Progress { get => Get("progress"); set => Json["progress"] = value; }
+    public string Next { get => Get("next"); set => Json["next"] = value; }
+    public string LastPrompt { get => Get("lastPrompt"); set => Json["lastPrompt"] = value; }
+    public string CreatedAt { get => Get("createdAt"); set => Json["createdAt"] = value; }
+    public string UpdatedAt { get => Get("updatedAt"); set => Json["updatedAt"] = value; }
+    public string RecordedAt { get => Get("recordedAt"); set => Json["recordedAt"] = value; }
+
+    /// <summary>What needs doing, as the user wrote it for a task added by hand (top-level "description"; '' when absent).</summary>
+    public string Description { get => Get("description"); set => Json["description"] = value; }
+
+    /// <summary>The site folder name under Root\Mission (e.g. WEB_ACM); '' until a Mission folder was made.</summary>
+    public string Site { get => Get("site"); set => Json["site"] = value; }
+
+    /// <summary>The task's Mission folder relative to the root (e.g. Mission\WEB_ACM\PRO3); '' when it has none.</summary>
+    public string Mission { get => Get("mission"); set => Json["mission"] = value; }
+
+    /// <summary>A task the user added by hand (source "manual") rather than one from a mail or a session.</summary>
+    public bool IsManual => string.Equals(Source, ManualTasks.Source, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>The mail the task came from, or null.</summary>
+    public MailInfo? Mail
+    {
+        get => Json["mail"] is JsonObject o ? new MailInfo(o) : null;
+        set => Json["mail"] = value?.Json;
+    }
+
+    /// <summary>The agent session of the task, or null (a pending task has none).</summary>
+    public TaskSession? Session
+    {
+        get => Json["session"] is JsonObject o ? new TaskSession(o) : null;
+        set => Json["session"] = value?.Json;
+    }
+
+    /// <summary>"if ($task.session)": PowerShell truthiness of the session field.</summary>
+    public bool HasSession => PmJson.IsTrue(Json["session"]);
+
+    /// <summary>Folders the rules file suggests for a mail task, in order of preference.</summary>
+    public List<string> CwdCandidates
+    {
+        get => PmJson.Strings(Json["cwdCandidates"]);
+        set => Json["cwdCandidates"] = PmJson.Array(value);
+    }
+
+    string Get(string name) => PmJson.Str(Json[name]);
+}
+
+/// <summary>The "mail" object of a task.</summary>
+public sealed class MailInfo(JsonObject json)
+{
+    public JsonObject Json { get; } = json;
+
+    public static MailInfo Create(string threadId, string subject, string from, string date, string summary = "") =>
+        new(new JsonObject(PmJson.NodeOptions)
+        {
+            ["threadId"] = threadId, ["subject"] = subject, ["from"] = from, ["date"] = date, ["summary"] = summary,
+        });
+
+    public string ThreadId => PmJson.Str(Json["threadId"]);
+    public string Subject => PmJson.Str(Json["subject"]);
+    public string From => PmJson.Str(Json["from"]);
+    public string Date => PmJson.Str(Json["date"]);
+    public string Summary { get => PmJson.Str(Json["summary"]); set => Json["summary"] = value; }
+}
+
+/// <summary>
+/// The "session" object of a task. The "tool" field names the agent tool the session belongs to; a session without
+/// one means Claude Code.
+/// </summary>
+public sealed class TaskSession(JsonObject json)
+{
+    public JsonObject Json { get; } = json;
+
+    public static TaskSession Create(string sessionId, string name, string lastActivity, string statusAtRecord, string transcript, string tool) =>
+        new(new JsonObject(PmJson.NodeOptions)
+        {
+            ["sessionId"] = sessionId, ["name"] = name, ["lastActivity"] = lastActivity, ["statusAtRecord"] = statusAtRecord, ["transcript"] = transcript,
+            ["tool"] = tool,
+        });
+
+    public string SessionId => PmJson.Str(Json["sessionId"]);
+    public string Name => PmJson.Str(Json["name"]);
+    public string LastActivity => PmJson.Str(Json["lastActivity"]);
+    public string StatusAtRecord => PmJson.Str(Json["statusAtRecord"]);
+    public string Transcript => PmJson.Str(Json["transcript"]);
+
+    /// <summary>The tool id; '' or missing means claude.</summary>
+    public string Tool
+    {
+        get => PmJson.Str(Json["tool"]) is { Length: > 0 } tool ? tool : ToolIds.Claude;
+        set => Json["tool"] = value;
+    }
+}

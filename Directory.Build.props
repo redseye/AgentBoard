@@ -1,0 +1,8 @@
+<Project>
+
+  <!-- CI builds map the source paths in the .dll and .pdb files to a neutral root; local builds keep the local path. -->
+  <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+</Project>

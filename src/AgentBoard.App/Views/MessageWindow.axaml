@@ -1,0 +1,12 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="AgentBoard.App.Views.MessageWindow"
+        Icon="/Assets/app.ico"
+        Width="480" SizeToContent="Height" CanResize="False"
+        WindowStartupLocation="CenterScreen" FontSize="13">
+  <DockPanel Margin="18,16,18,14">
+    <Button x:Name="OkButton" DockPanel.Dock="Bottom" HorizontalAlignment="Right" MinWidth="76" HorizontalContentAlignment="Center"
+            Margin="0,16,0,0" IsDefault="True" IsCancel="True"/>
+    <SelectableTextBlock x:Name="MessageText" TextWrapping="Wrap" Foreground="Firebrick"/>
+  </DockPanel>
+</Window>
