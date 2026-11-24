@@ -20,12 +20,13 @@
   <DockPanel>
     <!-- Status bar: busy indicator, status text, data folder -->
     <Border DockPanel.Dock="Bottom" Background="{DynamicResource RailBrush}" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0"
-            Padding="16,0" MinHeight="32">
+            Padding="16,4" MinHeight="32">
       <Grid ColumnDefinitions="Auto,*,Auto" VerticalAlignment="Center">
         <ProgressBar Grid.Column="0" IsIndeterminate="True" IsVisible="{Binding IsBusy}" Width="72" MinWidth="0" Height="4" MinHeight="0"
                      Margin="0,0,10,0" VerticalAlignment="Center"/>
-        <TextBlock Grid.Column="1" Classes="caption" Classes.error="{Binding StatusIsError}" Text="{Binding StatusText}" TextTrimming="CharacterEllipsis"
-                   VerticalAlignment="Center" ToolTip.Tip="{Binding StatusText}"/>
+        <!-- Up to three lines: a long result (e.g. the tasks a launch skipped and why) stays readable without the tooltip. -->
+        <TextBlock Grid.Column="1" Classes="caption" Classes.error="{Binding StatusIsError}" Text="{Binding StatusText}" TextWrapping="Wrap" MaxLines="3"
+                   TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip.Tip="{Binding StatusText}"/>
         <TextBlock Grid.Column="2" Classes="caption wide" Text="{Binding RootPath}" VerticalAlignment="Center" Margin="16,0,0,0"/>
       </Grid>
     </Border>

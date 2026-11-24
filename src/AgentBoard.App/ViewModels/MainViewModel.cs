@@ -765,15 +765,32 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>
     /// Open selected: the ticked tasks with a session are resumed, the ticked ones without a session (not opened yet) get a
-    /// new one with their folder and tool, all in one terminal launch.
+    /// new one with their folder and tool, all in one terminal launch. A ticked task without a session and without a folder
+    /// is asked for one first (the folder picker, once per task); the folder picked is kept in its file, and a task whose
+    /// picker is cancelled is skipped as before.
     /// </summary>
     [RelayCommand]
-    Task OpenSelected()
+    async Task OpenSelected()
     {
-        if (!CanLaunch) return Task.CompletedTask;
+        if (!CanLaunch) return;
         var rows = ActiveRows.Where(r => r.IsChecked && r.CanTick).ToList();
-        if (rows.Count == 0) { SetStatus(_s.Get("openNothingTicked")); return Task.CompletedTask; }
-        return OpenTasks(rows.Where(r => !r.IsNotOpenedState).Select(r => r.Id).ToList(), rows.Where(r => r.IsNotOpenedState).Select(r => r.Task).ToList(),
+        if (rows.Count == 0) { SetStatus(_s.Get("openNothingTicked")); return; }
+        // A folder still being typed for the task shown counts as its folder.
+        SaveFolderChoice();
+        if (Host is not null)
+        {
+            foreach (var row in rows.Where(r => r.IsNotOpenedState && string.IsNullOrWhiteSpace(r.Task.Cwd)))
+            {
+                if (await Host.PickFolderAsync(_s.Format("browseTitleFor", row.Title), null) is not { } folder) continue;
+                if (!ReferenceEquals(row.Task, _choiceTask)) UpdateTask(row.Task, t => t.Cwd = folder);
+                else
+                {
+                    FolderText = folder;
+                    SaveFolderChoice();
+                }
+            }
+        }
+        await OpenTasks(rows.Where(r => !r.IsNotOpenedState).Select(r => r.Id).ToList(), rows.Where(r => r.IsNotOpenedState).Select(r => r.Task).ToList(),
             rows.ToDictionary(r => r.Id, r => r.Title), onPending: false);
     }
 
@@ -899,13 +916,14 @@ public sealed partial class MainViewModel : ObservableObject
             : resumed == 0 ? _s.Count("openDoneNew", ready.Count)
             : _s.Format("openDoneBoth", resumed, ready.Count);
         if (skipped.Count > 0) text += _s.Format("openSkipped", skipped.Count, string.Join(separator, skipped));
-        if (o.Outcomes is not { } outcomes) return (text, false);
+        // A skipped task is shown as an error even when others opened: otherwise it is easily taken for "nothing happened".
+        if (o.Outcomes is not { } outcomes) return (text, skipped.Count > 0);
         // A new session that was not found, or could not be told apart, is attached by the next day-end record.
         var unattached = ready.Where((_, i) => outcomes[i].SessionId is null).Select(p => Name(p.Task!.Id)).ToList();
         if (unattached.Count > 0) text += _s.Format("openNotAttached", string.Join(separator, unattached), FindSessionSeconds);
         // Without the brief as first prompt the new sessions wait: say where the briefs are.
         if (ready.Count > 0 && !ready[0].AutoStart) text += _s.Get("openBriefs");
-        return (text, unattached.Count > 0);
+        return (text, unattached.Count > 0 || skipped.Count > 0);
     }
 
     void SetStatusText(string text) => SetStatus(text);

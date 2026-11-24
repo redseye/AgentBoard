@@ -87,6 +87,7 @@
   "restoreOk": "已將「{0}」恢復到「{1}」",
   "needSelection": "請先在清單中選一筆任務",
   "browseTitle": "選擇工作資料夾",
+  "browseTitleFor": "選擇「{0}」的工作資料夾",
   "untitled": "（無主題）",
   "error": "發生錯誤：{0}",
   "cancelled": "已取消",

@@ -98,6 +98,7 @@
   "restoreOk": "Restored “{0}” to “{1}”",
   "needSelection": "Select a task in the list first",
   "browseTitle": "Choose a working folder",
+  "browseTitleFor": "Choose a working folder for “{0}”",
   "untitled": "(untitled)",
   "error": "Something went wrong: {0}",
   "cancelled": "Cancelled",
