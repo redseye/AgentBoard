@@ -140,6 +140,16 @@ public sealed class PmTask(JsonObject json)
         set => Json["cwdCandidates"] = PmJson.Array(value);
     }
 
+    /// <summary>
+    /// The thread ids of other mail that a mail fetch judged to be the same case as this task (top-level "sameThreads";
+    /// absent: none). A later fetch counts them as known instead of making a task of each.
+    /// </summary>
+    public List<string> SameThreads
+    {
+        get => PmJson.Strings(Json["sameThreads"]);
+        set => Json["sameThreads"] = PmJson.Array(value);
+    }
+
     string Get(string name) => PmJson.Str(Json[name]);
 }
 

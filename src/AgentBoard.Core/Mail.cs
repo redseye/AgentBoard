@@ -151,7 +151,8 @@ public sealed record MailLine(string TaskId, string Action, string Text);
 /// <summary>
 /// Mail fetch: turns the mails of the last days that match the configured query (settings.json "mail") into pending
 /// tasks. Two headless Claude calls (sonnet, Gmail search/read tools only, nothing persisted): "search" lists the threads;
-/// "classify" reads only the new ones. Which threads are known, which attach to an existing task by ticket, and which
+/// "classify" reads only the new ones and may name, per thread, the open task or other new thread it is the same case as.
+/// Which threads are known, which attach to an existing task by ticket, whether a same-case answer holds, and which
 /// folders fit is decided here. Without a query nothing is called at all.
 /// </summary>
 public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunner? missionRunner = null)
@@ -160,11 +161,11 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
     /// <summary>The categories a classify answer may give: those of the rules file, then OTHER.</summary>
     public static List<string> CategoriesOf(RepoConfig config) => [.. config.Categories(), RepoConfig.Other];
 
-    /// <summary>The classify answer schema; its category enum lists <see cref="CategoriesOf"/>.</summary>
+    /// <summary>The classify answer schema; its category enum lists <see cref="CategoriesOf"/>, and "sameAs" is optional.</summary>
     public static string ClassifySchema(RepoConfig config) =>
         "{\"type\":\"object\",\"properties\":{\"threads\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"threadId\":{\"type\":\"string\"},\"category\":{\"type\":\"string\",\"enum\":"
         + PmJson.Array(CategoriesOf(config)).ToJsonString()
-        + "},\"brand\":{\"type\":\"string\"},\"summary\":{\"type\":\"string\"}},\"required\":[\"threadId\",\"category\",\"brand\",\"summary\"]}}},\"required\":[\"threads\"]}";
+        + "},\"brand\":{\"type\":\"string\"},\"summary\":{\"type\":\"string\"},\"sameAs\":{\"type\":\"string\"}},\"required\":[\"threadId\",\"category\",\"brand\",\"summary\"]}}},\"required\":[\"threads\"]}";
 
     public const string StepSearch = "search";
     public const string StepClassify = "classify";
@@ -228,6 +229,8 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
 
         var store = new TaskStore(root);
         var tasks = store.LoadAll();
+        // The tasks the classifier may name as the same case as a new thread: the open ones from before this run.
+        var open = tasks.Where(t => PmStatus.Is(t, PmStatus.Pending) || PmStatus.Is(t, PmStatus.Active)).ToList();
         var results = new List<(Thread Thread, string Action, PmTask Task)>();
         var created = new List<PmTask>();
         foreach (var thread in threads)
@@ -267,7 +270,10 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
                 var items = new JsonArray(PmJson.NodeOptions);
                 foreach (var t in created)
                     items.Add(new JsonObject(PmJson.NodeOptions) { ["threadId"] = t.Mail!.ThreadId, ["subject"] = t.Mail.Subject, ["from"] = t.Mail.From, ["date"] = t.Mail.Date });
-                var prompt = PromptTemplates.Render(prompts.Mail, rules).TrimEnd() + "\n\n" + PmJson.Serialize(items);
+                var openItems = new JsonArray(PmJson.NodeOptions);
+                foreach (var t in open)
+                    openItems.Add(new JsonObject(PmJson.NodeOptions) { ["id"] = t.Id, ["ticket"] = t.Ticket, ["title"] = t.Title, ["subject"] = t.Mail?.Subject ?? "" });
+                var prompt = PromptTemplates.Render(prompts.Mail, rules).TrimEnd() + "\n\n" + PmJson.Serialize(items) + "\n\n" + PmJson.Serialize(openItems);
                 var answer = await Ask(new HeadlessRequest(executable, HeadlessArgs.Mail(ClassifyAllowedTools(tools), ClassifySchema(rules.Config), tools), workDir,
                     prompt, timeoutSeconds),
                     cancellationToken).ConfigureAwait(false);
@@ -280,6 +286,18 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
                 // A mail must never be lost because classification failed: the tasks are still created, as OTHER.
                 classified.Clear();
                 classifyFailure = PmJson.ShortReason(ex);
+            }
+
+            // A thread of the same case as another task gets no task of its own: that task remembers the thread (a later
+            // fetch counts it as known), takes its ticket when it has none, and the thread is reported as attached to it.
+            foreach (var (duplicate, target) in SameCases(created, open, classified))
+            {
+                created.Remove(duplicate);
+                target.SameThreads = [.. target.SameThreads, duplicate.Mail!.ThreadId];
+                if (target.Ticket.Length == 0 && duplicate.Ticket.Length > 0) target.Ticket = duplicate.Ticket;
+                for (var i = 0; i < results.Count; i++)
+                    if (results[i].Task == duplicate) results[i] = (results[i].Thread, "attached", target);
+                if (open.Contains(target)) store.Save(target);
             }
 
             var config = rules.Config;
@@ -334,11 +352,15 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
         return threads.OrderBy(t => t.Date, StringComparer.Create(CultureInfo.CurrentCulture, ignoreCase: true)).ToList();
     }
 
-    /// <summary>known: a task already holds this thread. attached: a task already has the subject's ticket (as ticket or id). Else new.</summary>
+    /// <summary>
+    /// known: a task already holds this thread (as its mail or among its same-case threads). attached: a task already has the
+    /// subject's ticket (as ticket or id). Else new.
+    /// </summary>
     public static (string Action, PmTask? Task) Decide(Thread thread, IEnumerable<PmTask> tasks, TicketMatcher tickets)
     {
         var list = tasks as IReadOnlyList<PmTask> ?? tasks.ToList();
-        var known = list.FirstOrDefault(t => t.Mail is { } m && string.Equals(m.ThreadId, thread.ThreadId, StringComparison.OrdinalIgnoreCase));
+        var known = list.FirstOrDefault(t => (t.Mail is { } m && string.Equals(m.ThreadId, thread.ThreadId, StringComparison.OrdinalIgnoreCase))
+            || t.SameThreads.Contains(thread.ThreadId, StringComparer.OrdinalIgnoreCase));
         if (known is not null) return ("known", known);
         var ticket = tickets.Find(thread.Subject);
         if (ticket.Length > 0)
@@ -370,5 +392,40 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
         task.CwdCandidates = candidates;
         // The first candidate is the preferred folder (the rules file lists them in order of preference).
         task.Cwd = candidates.Count >= 1 ? candidates[0] : "";
+    }
+
+    /// <summary>
+    /// The new tasks that the classify answers' "sameAs" make the same case as another task, each with the task it goes
+    /// into. An answer counts only when it names a listed open task (by id) or another new thread (by thread id) and the
+    /// two do not carry different tickets. The links are merged in the order of the new tasks, and a merge that would join
+    /// two different tickets is skipped. A group is kept as its open task, else its new task with a ticket, else its
+    /// earliest new task. (Each new task has one answer, so a group never reaches a second open task.)
+    /// </summary>
+    public static List<(PmTask Duplicate, PmTask Target)> SameCases(List<PmTask> created, IReadOnlyList<PmTask> open,
+        IReadOnlyDictionary<string, JsonNode> answers)
+    {
+        var head = created.Concat(open).ToDictionary(t => t, t => t);
+        var ticket = head.Keys.ToDictionary(t => t, t => t.Ticket);
+        PmTask Head(PmTask t)
+        {
+            while (head[t] != t) t = head[t];
+            return t;
+        }
+        foreach (var task in created)
+        {
+            if (!answers.TryGetValue(task.Mail!.ThreadId, out var answer)) continue;
+            var id = PmJson.Str(answer["sameAs"]).Trim();
+            if (id.Length == 0) continue;
+            var other = created.FirstOrDefault(t => string.Equals(t.Mail!.ThreadId, id, StringComparison.OrdinalIgnoreCase))
+                ?? open.FirstOrDefault(t => string.Equals(t.Id, id, StringComparison.OrdinalIgnoreCase));
+            if (other is null) continue;
+            var (a, b) = (Head(task), Head(other));
+            if (a == b) continue;
+            if (ticket[a].Length > 0 && ticket[b].Length > 0 && !string.Equals(ticket[a], ticket[b], StringComparison.Ordinal)) continue;
+            var keep = new[] { a, b }.OrderBy(t => open.Contains(t) ? 0 : 1).ThenBy(t => ticket[t].Length > 0 ? 0 : 1).ThenBy(t => created.IndexOf(t)).First();
+            ticket[keep] = ticket[a].Length > 0 ? ticket[a] : ticket[b];
+            head[keep == a ? b : a] = keep;
+        }
+        return created.Where(t => Head(t) != t).Select(t => (t, Head(t))).ToList();
     }
 }

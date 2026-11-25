@@ -184,6 +184,187 @@ public class MailTests
         Assert.Equal("OTHER", new TaskStore(root.Path).Load("XY00000009")!.Category);
     }
 
+    static TempRoot MailRoot(out PromptFiles prompts)
+    {
+        var root = new TempRoot();
+        TestRules.Write(root);
+        prompts = new PromptFiles(root.Dir("Prompts"));
+        root.File(@"Prompts\mail-prompt.md", "P");
+        return root;
+    }
+
+    static Task<MailFetcher.Result> Fetch(TempRoot root, PromptFiles prompts, FakeRunner runner) =>
+        new MailFetcher(runner).RunAsync(root.Path, prompts, "claude", null, CancellationToken.None);
+
+    [Fact]
+    public async Task A_forward_of_the_same_case_as_an_open_task_makes_no_task_and_is_known_next_time()
+    {
+        using var root = MailRoot(out var prompts);
+        root.File(@"tasks\QA00000301.json", """{ "id": "QA00000301", "status": "pending", "ticket": "QA00000301", "title": "Login fails-C100", "mail": { "threadId": "tk1", "subject": "QA00000301- Login fails-C100" }, "extra": 1 }""");
+        root.File(@"tasks\QA00000302.json", """{ "id": "QA00000302", "status": "done", "ticket": "QA00000302", "title": "Old case" }""");
+        const string search = """{ "threads": [ { "threadId": "fw1", "date": "2026-11-03", "from": "a@example.com", "subject": "FW: Portal_[query]_Login fails-C100" } ] }""";
+        var runner = new FakeRunner().Answer(search)
+            .Answer("""{ "threads": [ { "threadId": "fw1", "category": "OTHER", "brand": "", "summary": "s", "sameAs": " qa00000301 " } ] }""");
+
+        var result = await Fetch(root, prompts, runner);
+
+        Assert.Equal(0, result.Created);
+        Assert.Equal([new MailLine("QA00000301", "attached", "FW: Portal_[query]_Login fails-C100")], result.Lines);
+        // The classifier was shown the open task, not the done one.
+        Assert.Contains("\"id\": \"QA00000301\"", runner.Requests[1].Stdin);
+        Assert.DoesNotContain("QA00000302", runner.Requests[1].Stdin);
+        var store = new TaskStore(root.Path);
+        Assert.Null(store.Load("M-fw1"));
+        var target = store.Load("QA00000301")!;
+        Assert.Equal(["fw1"], target.SameThreads);
+        Assert.Equal(("QA00000301", "tk1", 1), (target.Ticket, target.Mail!.ThreadId, (int)target.Json["extra"]!));
+
+        var again = new FakeRunner().Answer(search);
+        var next = await Fetch(root, prompts, again);
+        Assert.Equal([new MailLine("QA00000301", "known", "FW: Portal_[query]_Login fails-C100")], next.Lines);
+        Assert.Single(again.Requests);                                       // no classify call
+    }
+
+    [Theory]
+    [InlineData("fw2", "tk2")]
+    [InlineData("tk2", "fw2")]
+    public async Task Two_new_threads_of_one_case_make_one_task_with_the_ticket(string from, string to)
+    {
+        using var root = MailRoot(out var prompts);
+        var runner = new FakeRunner()
+            .Answer("""
+                { "threads": [
+                  { "threadId": "fw2", "date": "2026-11-03", "from": "a@example.com", "subject": "FW: Report export broken-C200" },
+                  { "threadId": "tk2", "date": "2026-11-04", "from": "a@example.com", "subject": "QA00000401- Report export broken-C200" }
+                ] }
+                """)
+            .Answer($$"""
+                { "threads": [
+                  { "threadId": "{{from}}", "category": "OTHER", "brand": "", "summary": "s", "sameAs": "{{to}}" },
+                  { "threadId": "{{to}}", "category": "OTHER", "brand": "", "summary": "s" }
+                ] }
+                """);
+
+        var result = await Fetch(root, prompts, runner);
+
+        Assert.Equal(1, result.Created);
+        Assert.Equal(
+        [
+            new MailLine("QA00000401", "attached", "FW: Report export broken-C200"),
+            new MailLine("QA00000401", "created", "Report export broken-C200"),
+        ], result.Lines);
+        var store = new TaskStore(root.Path);
+        Assert.Equal(["QA00000401"], store.LoadAll().Select(t => t.Id));
+        var task = store.Load("QA00000401")!;
+        Assert.Equal(("QA00000401", "tk2"), (task.Ticket, task.Mail!.ThreadId));
+        Assert.Equal(["fw2"], task.SameThreads);
+    }
+
+    [Fact]
+    public async Task Unknown_self_unlisted_and_conflicting_answers_create_the_tasks_as_before()
+    {
+        using var root = MailRoot(out var prompts);
+        root.File(@"tasks\QA00000501.json", """{ "id": "QA00000501", "status": "active", "ticket": "QA00000501", "title": "Open case" }""");
+        root.File(@"tasks\QA00000502.json", """{ "id": "QA00000502", "status": "done", "ticket": "", "title": "Done case" }""");
+        var runner = new FakeRunner()
+            .Answer("""
+                { "threads": [
+                  { "threadId": "n1", "date": "2026-11-01", "from": "a@example.com", "subject": "Mail one" },
+                  { "threadId": "n2", "date": "2026-11-02", "from": "a@example.com", "subject": "Mail two" },
+                  { "threadId": "n3", "date": "2026-11-03", "from": "a@example.com", "subject": "QA00000503 three" },
+                  { "threadId": "n4", "date": "2026-11-04", "from": "a@example.com", "subject": "Mail four" },
+                  { "threadId": "n5", "date": "2026-11-05", "from": "a@example.com", "subject": "QA00000504 five" }
+                ] }
+                """)
+            .Answer("""
+                { "threads": [
+                  { "threadId": "n1", "category": "OTHER", "brand": "", "summary": "", "sameAs": "NOPE" },
+                  { "threadId": "n2", "category": "OTHER", "brand": "", "summary": "", "sameAs": "n2" },
+                  { "threadId": "n3", "category": "OTHER", "brand": "", "summary": "", "sameAs": "QA00000501" },
+                  { "threadId": "n4", "category": "OTHER", "brand": "", "summary": "", "sameAs": "QA00000502" },
+                  { "threadId": "n5", "category": "OTHER", "brand": "", "summary": "", "sameAs": "n3" }
+                ] }
+                """);
+
+        var result = await Fetch(root, prompts, runner);
+
+        Assert.Equal(5, result.Created);
+        Assert.Equal(["M-n1", "M-n2", "QA00000503", "M-n4", "QA00000504"], result.Lines.Select(l => l.TaskId));
+        Assert.All(result.Lines, l => Assert.Equal("created", l.Action));
+        var store = new TaskStore(root.Path);
+        Assert.All(new[] { "QA00000501", "QA00000502" }, id => Assert.Null(store.Load(id)!.Json["sameThreads"]));
+        Assert.Equal("", store.Load("QA00000502")!.Ticket);
+    }
+
+    [Fact]
+    public async Task A_target_without_a_ticket_takes_the_ticket_of_its_duplicate()
+    {
+        using var root = MailRoot(out var prompts);
+        root.File(@"tasks\M-old1.json", """{ "id": "M-old1", "status": "pending", "ticket": "", "title": "Invoice page slow", "mail": { "threadId": "old1", "subject": "FW: Invoice page slow" } }""");
+        var runner = new FakeRunner()
+            .Answer("""{ "threads": [ { "threadId": "tk6", "date": "2026-11-05", "from": "a@example.com", "subject": "QA00000601- Invoice page slow" } ] }""")
+            .Answer("""{ "threads": [ { "threadId": "tk6", "category": "OTHER", "brand": "", "summary": "", "sameAs": "M-old1" } ] }""");
+
+        var result = await Fetch(root, prompts, runner);
+
+        Assert.Equal([new MailLine("M-old1", "attached", "QA00000601- Invoice page slow")], result.Lines);
+        var store = new TaskStore(root.Path);
+        Assert.Null(store.Load("QA00000601"));
+        var target = store.Load("M-old1")!;
+        Assert.Equal(("M-old1", "QA00000601", "old1"), (target.Id, target.Ticket, target.Mail!.ThreadId));
+        Assert.Equal(["tk6"], target.SameThreads);
+
+        // Later mail with that ticket attaches to the task by its ticket, without a classify call.
+        var later = new FakeRunner().Answer("""{ "threads": [ { "threadId": "re6", "date": "2026-11-06", "from": "a@example.com", "subject": "RE: QA00000601 more" } ] }""");
+        Assert.Equal([new MailLine("M-old1", "attached", "RE: QA00000601 more")], (await Fetch(root, prompts, later)).Lines);
+        Assert.Single(later.Requests);
+    }
+
+    [Fact]
+    public void Same_case_links_merge_in_order_and_never_join_two_tickets()
+    {
+        PmTask New(string thread, string ticket = "")
+        {
+            var t = PmTask.Create(ticket.Length > 0 ? ticket : "M-" + thread, "mail", PmStatus.Pending);
+            t.Ticket = ticket;
+            t.Mail = MailInfo.Create(thread, "s", "f", "d");
+            return t;
+        }
+        var open1 = PmTask.Create("M-o1", "mail", PmStatus.Pending);
+        var open2 = PmTask.Create("QA00000702");
+        open2.Ticket = "QA00000702";
+        Dictionary<string, JsonNode> Answers(params (string Thread, string SameAs)[] links) =>
+            links.ToDictionary(l => l.Thread, l => (JsonNode)Json.Obj($$"""{ "sameAs": "{{l.SameAs}}" }"""), StringComparer.OrdinalIgnoreCase);
+
+        // A cycle among new threads ends in one group, kept as the thread with the ticket.
+        var (a, b, c) = (New("a"), New("b"), New("c", "QA00000701"));
+        Assert.Equal([(a, c), (b, c)], MailFetcher.SameCases([a, b, c], [open1, open2], Answers(("a", "b"), ("b", "c"), ("c", "a"))));
+
+        // A chain that would join two tickets stops before the second one.
+        var (x, y, z) = (New("x", "QA00000711"), New("y"), New("z", "QA00000712"));
+        Assert.Equal([(y, x)], MailFetcher.SameCases([x, y, z], [open1, open2], Answers(("x", "y"), ("y", "z"))));
+
+        // A group with an open task is kept as that task, also when a thread with a ticket joins it; unknown ids and other tickets do not count.
+        var (d, e) = (New("d"), New("e", "QA00000721"));
+        Assert.Equal([(d, open1), (e, open1)], MailFetcher.SameCases([d, e], [open1, open2], Answers(("d", "M-o1"), ("e", "d"))));
+        Assert.Empty(MailFetcher.SameCases([d, e], [open1, open2], Answers(("d", "QA00000799"), ("e", "QA00000702"))));
+    }
+
+    [Fact]
+    public void Same_case_threads_are_optional_and_survive_a_round_trip()
+    {
+        using var root = new TempRoot();
+        root.File(@"tasks\M-r1.json", """{ "id": "M-r1", "status": "pending", "mail": { "threadId": "r1" }, "future": [1, 2] }""");
+        var store = new TaskStore(root.Path);
+        var task = store.Load("M-r1")!;
+        Assert.Empty(task.SameThreads);
+        task.SameThreads = ["s1", "s2"];
+        store.Save(task);
+        var again = store.Load("M-r1")!;
+        Assert.Equal(["s1", "s2"], again.SameThreads);
+        Assert.Equal(("r1", 2), (again.Mail!.ThreadId, (int)again.Json["future"]![1]!));
+    }
+
     [Fact]
     public async Task A_failed_search_writes_nothing()
     {
