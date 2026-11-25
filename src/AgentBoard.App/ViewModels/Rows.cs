@@ -22,9 +22,9 @@ public sealed record MissionFileItem(string Name, string Size);
 /// <summary>
 /// A task's Mission folder for the detail panels (one box in every state): its path and what is in it (top level). A mail
 /// task (one with a thread) without a folder, or whose recorded folder is gone, offers to make one instead; a task without
-/// a thread shows no box.
+/// a thread shows no box. A folder that exists can be moved to another group (the editor's draft lives in the board).
 /// </summary>
-public sealed class MissionView
+public sealed partial class MissionView : ObservableObject
 {
     const int MaxEntries = 60;
 
@@ -33,6 +33,7 @@ public sealed class MissionView
         TaskId = task.Id;
         Folder = folder ?? "";
         Relative = folder is null ? "" : task.Mission.Length > 0 ? task.Mission : folder;
+        Group = folder is null ? "" : Path.GetFileName(Path.GetDirectoryName(folder)) ?? "";
         CanCreate = folder is null && task.Mail is { ThreadId.Length: > 0 };
         if (CanCreate) NoneText = MissionFolders.IsValidRelative(task.Mission) ? s.Format("ui.mission.missing", task.Mission) : s.Get("ui.mission.none");
         if (folder is null) return;
@@ -59,6 +60,16 @@ public sealed class MissionView
     public bool CanCreate { get; }
     public string NoneText { get; } = "";
     public bool ShowBox => HasMission || CanCreate;
+
+    /// <summary>The group (site folder) the Mission folder is in now; '' without one.</summary>
+    public string Group { get; }
+
+    /// <summary>"Move to another group" is open on this box: the group box with Move and Cancel shows, the button does not.</summary>
+    [ObservableProperty] private bool _isMoving;
+
+    public bool ShowMoveButton => HasMission && !IsMoving;
+
+    partial void OnIsMovingChanged(bool value) => OnPropertyChanged(nameof(ShowMoveButton));
 
     static string SizeText(long bytes) => bytes switch
     {

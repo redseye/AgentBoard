@@ -33,6 +33,8 @@
   "openNothing": "沒有可開啟的工作階段",
   "openSkipped": "，略過 {0} 個：{1}",
   "openNotAttached": "；{0}沒有接上工作階段（{1} 秒內沒有找到，或同一次開啟裡有同一個工具、同一個資料夾的任務），下次收工記錄時會依單號接上",
+  "openReplaced": "；{0}原本的工作階段沒有留下對話紀錄，已改開新的工作階段",
+  "openReplacedDryRun": "；{0}原本的工作階段沒有留下對話紀錄，會改開新的工作階段",
   "openBriefs": "；新的工作階段會等您下指令，任務說明在 tasks\\<任務編號>.brief.md",
   "openFailed": "開啟失敗：{0}",
   "taskName": "「{0}」",
@@ -74,6 +76,11 @@
   "missionNotSaved": "；{0} 個附件沒有存下來，原因寫在 INFO.TXT",
   "missionRunningSession": "。執行中的工作階段開啟時還沒有這個資料夾的存取權，要它讀取的話，請把路徑告訴它：{0}",
   "missionCreateFailed": "建立 Mission 資料夾失敗：{0}",
+  "missionMoved": "已把「{0}」的 Mission 資料夾移到分組「{1}」：{2}",
+  "missionMovedCwd": "；工作資料夾跟著改為 {0}",
+  "missionMoveDryRun": "試跑完成：會把「{0}」的 Mission 資料夾移到分組「{1}」：{2}（沒有真的搬移，任務也沒有變更）",
+  "missionMoveDryRunCwd": "；工作資料夾會跟著改為 {0}",
+  "missionMoveFailed": "沒有搬移 Mission 資料夾：{0}",
   "mailAttached": "，併入既有任務 {0} 筆",
   "mailClassifyFailed": "（分類失敗：{0}）",
   "mailFailed": "收信失敗：{0}",
@@ -213,7 +220,11 @@
     "no-shell": "找不到可以用的 PowerShell（設定 → 開工 → 執行工作階段的 PowerShell）",
     "mission-no-thread": "沒有讀到信件串",
     "mission-no-spec": "沒有產生任務規格",
-    "mission-exists": "已經有 Mission 資料夾"
+    "mission-exists": "已經有 Mission 資料夾",
+    "mission-move-no-folder": "這筆任務沒有 Mission 資料夾",
+    "mission-move-bad-group": "分組名稱只能用英文字母、數字、_ 和 -（最多 40 字），不能含單號",
+    "mission-move-same-group": "它已經在這個分組",
+    "mission-move-session": "這筆任務的工作階段在這個 Mission 資料夾裡工作，搬移後就無法重新開啟那個工作階段"
   },
   "ui": {
     "mailBlock": {
@@ -276,7 +287,7 @@
       "settings": "設定"
     },
     "banner": {
-      "dryRun": "試跑模式：只有開啟終端機是模擬的。「開啟所選」與「開工並開啟」只會顯示將執行的指令，不會開啟任何視窗，也不會變更任務。其他動作（開工、標為完成、恢復、新增任務、收信、建立 Mission 資料夾、收工記錄、儲存設定）仍會真的執行並寫入資料。"
+      "dryRun": "試跑模式：只有開啟終端機和搬移 Mission 資料夾是模擬的。「開啟所選」與「開工並開啟」只會顯示將執行的指令，不會開啟任何視窗，也不會變更任務；「移到其他分組」只會說明會怎麼搬移。其他動作（開工、標為完成、恢復、新增任務、收信、建立 Mission 資料夾、收工記錄、儲存設定）仍會真的執行並寫入資料。"
     },
     "active": {
       "title": "進行中",
@@ -313,7 +324,12 @@
       "none": "尚未建立",
       "missing": "記錄的資料夾已不存在：{0}",
       "create": "建立 Mission 資料夾",
-      "createTip": "從這封信建立 Mission 資料夾（INFO.TXT 和附件）：會呼叫一次 Claude，約需半分鐘到一分鐘"
+      "createTip": "從這封信建立 Mission 資料夾（INFO.TXT 和附件）：會呼叫一次 Claude，約需半分鐘到一分鐘",
+      "move": "移到其他分組",
+      "moveTip": "把這個 Mission 資料夾移到另一個分組（Mission 底下的資料夾），任務記錄的位置會跟著更新；不要在檔案總管改名或搬移",
+      "moveGroup": "分組",
+      "movePlaceholder": "選一個分組，或輸入新的名稱",
+      "moveConfirm": "移動"
     },
     "note": {
       "editTip": "手動編輯「{0}」",

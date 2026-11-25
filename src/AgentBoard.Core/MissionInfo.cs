@@ -133,4 +133,46 @@ public static class MissionInfo
         using var writer = new StreamWriter(stream, new UTF8Encoding(true));
         writer.Write(text);
     }
+
+    static readonly byte[] Utf8Bom = [0xEF, 0xBB, 0xBF];
+
+    /// <summary>
+    /// After the folder moved to another site: the one line of INFO.TXT that shows the old site the way <see cref="Build"/>
+    /// writes it (the line of a layout's "layout" that holds {{site}}; each of <paramref name="layoutFiles"/> is tried, so a
+    /// file written in the other language is found too) gets the new site. Everything else stays byte for byte: the BOM or
+    /// none, the line ends, the rest of the text. No such line, more than one, a file that is not UTF-8 or cannot be read or
+    /// written: it is left alone. True when it was rewritten.
+    /// </summary>
+    public static bool RewriteSite(string path, string oldSite, string site, IEnumerable<string> layoutFiles)
+    {
+        var temp = path + ".tmp";
+        var wrote = false;
+        try
+        {
+            var forms = new List<string>();
+            foreach (var file in layoutFiles)
+            {
+                var line = MissionInfoLayout.Load(file).Get("layout").Split('\n').FirstOrDefault(l => l.Contains("{{site}}"));
+                if (line is not null && Placeholder.Matches(line).Count == 1 && !forms.Contains(line)) forms.Add(line);
+            }
+            var bytes = File.ReadAllBytes(path);
+            var bom = bytes.AsSpan().StartsWith(Utf8Bom);
+            var utf8 = new UTF8Encoding(false, throwOnInvalidBytes: true);
+            var lines = utf8.GetString(bytes, bom ? 3 : 0, bytes.Length - (bom ? 3 : 0)).Split('\n');
+            string Content(string line) => line.EndsWith('\r') ? line[..^1] : line;
+            var hits = Enumerable.Range(0, lines.Length).SelectMany(i => forms.Where(f => Content(lines[i]) == f.Replace("{{site}}", oldSite)).Select(f => (Index: i, Form: f))).ToList();
+            if (hits.Count != 1) return false;
+            var (index, form) = hits[0];
+            lines[index] = form.Replace("{{site}}", site) + lines[index][Content(lines[index]).Length..];
+            File.WriteAllBytes(temp, [.. (bom ? Utf8Bom : []), .. utf8.GetBytes(string.Join('\n', lines))]);
+            wrote = true;
+            File.Move(temp, path, overwrite: true);
+            return true;
+        }
+        catch (Exception)
+        {
+            if (wrote) try { File.Delete(temp); } catch (Exception) { }
+            return false;
+        }
+    }
 }

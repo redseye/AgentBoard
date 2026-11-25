@@ -273,6 +273,28 @@ public class StartTaskTests
     }
 
     [Fact]
+    public async Task Only_the_session_named_to_replace_lets_a_task_that_has_one_start_again()
+    {
+        var (root, store, providers) = Setup();
+        using var _ = root;
+        var work = root.Dir("work");
+        StartPlan Plan(string? replace) =>
+            StartTaskPlanner.Plan(store, "S-1", work, providers.Get("claude"), AppSettings.CreateDefault(), Template, new WindowsTerminalDescriber(), "g-4", replaceSessionId: replace);
+
+        Assert.Equal("not-pending", Plan(null).Error);                       // the default, as start-task.ps1
+        Assert.Equal("not-pending", Plan("x-2").Error);                      // it holds another session
+        var plan = Plan("x-1");
+        Assert.Null(plan.Error);
+        var terminal = new DryRunTerminalLauncher(new WindowsTerminalDescriber());
+        var outcome = Assert.Single(await StartTaskPlanner.ExecuteAsync([plan], [], PaneLayout.Tabs, PaneTarget.NewWindow, store, terminal, providers,
+            TimeSpan.FromSeconds(60), TimeSpan.FromSeconds(1), CancellationToken.None));
+
+        Assert.Equal("g-4", outcome.SessionId);
+        var t = store.Load("S-1")!;
+        Assert.Equal(("active", work, "g-4", "claude"), (t.Status, t.Cwd, t.Session!.SessionId, t.Session.Tool));   // the new session replaces x-1
+    }
+
+    [Fact]
     public void Brief_subject_falls_back_to_the_title()
     {
         var t = PmTask.Create("X", "mail", "pending");

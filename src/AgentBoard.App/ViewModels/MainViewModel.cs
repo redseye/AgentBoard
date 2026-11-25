@@ -505,6 +505,7 @@ public sealed partial class MainViewModel : ObservableObject
         try { ReloadLists(); }
         finally { _reloading = false; }
         SyncNoteEditor();
+        SyncMoveEditor();
     }
 
     void ReloadLists()
@@ -614,7 +615,8 @@ public sealed partial class MainViewModel : ObservableObject
 
     public void UpdateButtons()
     {
-        var busy = _job is not null;
+        // The folder picker of a launch counts as busy: nothing else may write task files or launch meanwhile.
+        var busy = _job is not null || _askingFolders;
         var locked = DateTime.Now < _lockUntil;
         var hasPending = SelectedPending is not null;
         CanOpen = !busy && !locked && ActiveRows.Any(r => r.IsChecked) && _paneShell is not null;
@@ -638,6 +640,7 @@ public sealed partial class MainViewModel : ObservableObject
         // Not while a save or mail fetch runs: they write task files too.
         CanAddTask = !busy;
         CanEditNotes = !busy;
+        CanMoveMission = !busy;
     }
 
     void SetStatus(string text, bool isError = false)
@@ -746,7 +749,10 @@ public sealed partial class MainViewModel : ObservableObject
         SetStatus(_s.Get("closingWait"));
     }
 
-    bool CanLaunch => _job is null && DateTime.Now >= _lockUntil;
+    bool CanLaunch => _job is null && !_askingFolders && DateTime.Now >= _lockUntil;
+
+    /// <summary>A launch is asking for the folders of its tasks (see <see cref="OpenTasks"/>): no second launch starts meanwhile.</summary>
+    bool _askingFolders;
 
     /// <summary>Locks the launching buttons for 10 s, so a double click can never launch twice.</summary>
     void LockLaunch()
@@ -765,9 +771,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     /// <summary>
     /// Open selected: the ticked tasks with a session are resumed, the ticked ones without a session (not opened yet) get a
-    /// new one with their folder and tool, all in one terminal launch. A ticked task without a session and without a folder
-    /// is asked for one first (the folder picker, once per task); the folder picked is kept in its file, and a task whose
-    /// picker is cancelled is skipped as before.
+    /// new one with their folder and tool, all in one terminal launch. A session that can never be resumed (it left no
+    /// conversation log) is replaced by a new one, and a task without a session and without a folder is asked for one first
+    /// (see <see cref="OpenTasks"/>).
     /// </summary>
     [RelayCommand]
     async Task OpenSelected()
@@ -775,22 +781,7 @@ public sealed partial class MainViewModel : ObservableObject
         if (!CanLaunch) return;
         var rows = ActiveRows.Where(r => r.IsChecked && r.CanTick).ToList();
         if (rows.Count == 0) { SetStatus(_s.Get("openNothingTicked")); return; }
-        // A folder still being typed for the task shown counts as its folder.
-        SaveFolderChoice();
-        if (Host is not null)
-        {
-            foreach (var row in rows.Where(r => r.IsNotOpenedState && string.IsNullOrWhiteSpace(r.Task.Cwd)))
-            {
-                if (await Host.PickFolderAsync(_s.Format("browseTitleFor", row.Title), null) is not { } folder) continue;
-                if (!ReferenceEquals(row.Task, _choiceTask)) UpdateTask(row.Task, t => t.Cwd = folder);
-                else
-                {
-                    FolderText = folder;
-                    SaveFolderChoice();
-                }
-            }
-        }
-        await OpenTasks(rows.Where(r => !r.IsNotOpenedState).Select(r => r.Id).ToList(), rows.Where(r => r.IsNotOpenedState).Select(r => r.Task).ToList(),
+        await OpenTasks(rows.Where(r => !r.IsNotOpenedState).Select(r => r.Task).ToList(), rows.Where(r => r.IsNotOpenedState).Select(r => r.Task).ToList(),
             rows.ToDictionary(r => r.Id, r => r.Title), onPending: false);
     }
 
@@ -809,7 +800,7 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     void Start()
     {
-        if (_job is not null) return;
+        if (_job is not null || _askingFolders) return;
         var rows = StartTargets();
         if (rows.Count == 0) { SetStatus(_s.Get("startNeedTask")); return; }
         SaveFolderChoice();
@@ -840,7 +831,10 @@ public sealed partial class MainViewModel : ObservableObject
         SetStatus(text, started.Count == 0);
     }
 
-    /// <summary>Start and open: a new session for each ticked task (none ticked: the selected one), all in one terminal launch.</summary>
+    /// <summary>
+    /// Start and open: a new session for each ticked task (none ticked: the selected one), all in one terminal launch; a task
+    /// without a folder is asked for one first (see <see cref="OpenTasks"/>).
+    /// </summary>
     [RelayCommand]
     Task StartAndOpen()
     {
@@ -850,45 +844,90 @@ public sealed partial class MainViewModel : ObservableObject
         return OpenTasks([], rows.Select(r => r.Task).ToList(), rows.ToDictionary(r => r.Id, r => r.Title), onPending: true);
     }
 
-    /// <summary>What one launch planned and did: the resumes, the new sessions (in the order of the tasks), their outcomes (null: nothing was launched) and the command.</summary>
-    sealed record Opening(RestorePlan? Restore, IReadOnlyList<StartPlan> Starts, IReadOnlyList<StartTaskPlanner.Outcome>? Outcomes, string? Command);
+    /// <summary>
+    /// What one launch planned and did: the resumes, the new sessions (those of the start tasks in their order, then those of
+    /// Replaced: the tasks to resume whose session left no conversation log), their outcomes (null: nothing was launched) and
+    /// the command.
+    /// </summary>
+    sealed record Opening(RestorePlan? Restore, IReadOnlyList<StartPlan> Starts, IReadOnlyList<string> Replaced, IReadOnlyList<StartTaskPlanner.Outcome>? Outcomes, string? Command);
 
     /// <summary>
-    /// One terminal launch in the chosen layout: <paramref name="resumeIds"/> are resumed as RestorePlanner plans them, every
+    /// One terminal launch in the chosen layout: <paramref name="resumeTasks"/> are resumed as RestorePlanner plans them, every
     /// task of <paramref name="startTasks"/> gets a new session in its folder with its tool (StartTaskPlanner: brief, Mission
-    /// folder, autoStartBrief). A task that cannot be opened stays as it is and is named with its reason. In a dry run only the
-    /// command is shown and nothing changes. <paramref name="names"/> are the titles the status line names the tasks by.
+    /// folder, autoStartBrief). A task to resume whose session left no conversation log (and is not running) can never be
+    /// resumed: it gets a new session the same way, which replaces that one. A start task without a folder is asked for one
+    /// first, one task at a time in list order (the folder picker; cancelled: skipped as no-cwd); the folder picked is kept in
+    /// its file like one chosen in the folder box. A task that cannot be opened stays as it is and is named with its reason.
+    /// In a dry run only the command is shown and nothing changes (a folder picked is only used for the command).
+    /// <paramref name="names"/> are the titles the status line names the tasks by.
     /// </summary>
-    Task OpenTasks(List<string> resumeIds, List<PmTask> startTasks, Dictionary<string, string> names, bool onPending)
+    async Task OpenTasks(List<PmTask> resumeTasks, List<PmTask> startTasks, Dictionary<string, string> names, bool onPending)
     {
+        // A folder still being typed for the task shown counts as its folder.
+        SaveFolderChoice();
+        var picked = new Dictionary<string, string>(StringComparer.Ordinal);
+        var ask = startTasks.Where(t => string.IsNullOrWhiteSpace(t.Cwd)).ToList();
+        if (Host is { } host && ask.Count > 0)
+        {
+            _askingFolders = true;
+            UpdateButtons();
+            try
+            {
+                foreach (var task in ask)
+                {
+                    if (await host.PickFolderAsync(_s.Format("browseTitleFor", names[task.Id]), null) is not { Length: > 0 } folder) continue;
+                    picked[task.Id] = folder;
+                    if (_svc.DryRun) continue;
+                    if (!ReferenceEquals(task, _choiceTask)) UpdateTask(task, t => t.Cwd = folder);
+                    else
+                    {
+                        // The task the folder box shows: the box shows the folder, so saving the box later writes nothing stale.
+                        FolderText = folder;
+                        SaveFolderChoice();
+                    }
+                }
+            }
+            finally { _askingFolders = false; }
+        }
         LockLaunch();
         var layout = LayoutTabs ? PaneLayout.Tabs : PaneLayout.Grid;
         var target = TerminalOpenIn.TargetOf(OpenIn);
         var settings = _settings;
         var shell = _paneShell;
-        var starts = startTasks.Select(t => (Task: t, Provider: ToolFor(t) is { } tool ? _svc.Providers.Get(tool.Id) : null)).ToList();
+        IAgentProvider? ProviderFor(PmTask t) => ToolFor(t) is { } tool ? _svc.Providers.Get(tool.Id) : null;
+        var starts = startTasks.Select(t => (Task: t, Provider: ProviderFor(t))).ToList();
+        // A task to resume whose session turns out to be one that can never be resumed gets its tool as a task without one does.
+        var resumes = resumeTasks.ToDictionary(t => t.Id, t => (Task: t, Provider: ProviderFor(t)));
+        var resumeIds = resumeTasks.Select(t => t.Id).ToList();
         var waiting = JobProgress<string>(SetStatusText);
         var waitingText = _s.Format("startWaiting", FindSessionSeconds);
-        return RunJob(_s.Get(onPending ? "startRunning" : "openRunning"), onPending ? "startFailed" : "openFailed", async ct =>
+        await RunJob(_s.Get(onPending ? "startRunning" : "openRunning"), onPending ? "startFailed" : "openFailed", async ct =>
         {
             // Never without ids: then the planner would take every active task with a session.
             var restore = resumeIds.Count > 0
                 ? RestorePlanner.Plan(_svc.Store, resumeIds, layout, _svc.Providers, settings, RunningSessions.Collect(_svc.Providers.All), _svc.Terminal, shell)
                 : null;
+            // Only this reason: a session that is running is skipped as already-running before its log is looked for.
+            var replaced = (restore?.Lines ?? []).Where(l => l.Kind == "SKIP" && l.Detail == LaunchReasons.TranscriptMissing).Select(l => resumes[l.TaskId]).ToList();
             // A task added by hand gets the brief without the mail lines; the command line is the same either way.
-            var plans = starts.Select(s => StartTaskPlanner.Plan(_svc.Store, s.Task.Id, null, s.Provider, settings,
-                File.ReadAllText(_svc.Prompts.BriefFor(s.Task), System.Text.Encoding.UTF8), _svc.Terminal, shell: shell)).ToList();
+            string Brief(PmTask t) => File.ReadAllText(_svc.Prompts.BriefFor(t), System.Text.Encoding.UTF8);
+            var plans = starts.Select(s => StartTaskPlanner.Plan(_svc.Store, s.Task.Id, picked.GetValueOrDefault(s.Task.Id), s.Provider, settings,
+                    Brief(s.Task), _svc.Terminal, shell: shell))
+                .Concat(replaced.Select(s => StartTaskPlanner.Plan(_svc.Store, s.Task.Id, null, s.Provider, settings,
+                    Brief(s.Task), _svc.Terminal, shell: shell, replaceSessionId: s.Task.Session?.SessionId)))
+                .ToList();
+            var replacedIds = replaced.Select(s => s.Task.Id).ToList();
             var resumed = restore?.Panes ?? [];
             var ready = plans.Where(p => p.Error is null).ToList();
-            if (restore?.Error is not null || resumed.Count + ready.Count == 0) return new Opening(restore, plans, null, null);
+            if (restore?.Error is not null || resumed.Count + ready.Count == 0) return new Opening(restore, plans, replacedIds, null, null);
             // The command that would really be started (an existing window only while Windows Terminal runs).
             var command = _svc.Terminal.Describe([.. resumed, .. ready.Select(p => p.Pane!)], layout, target);
-            if (_svc.DryRun) return new Opening(restore, plans, null, command);
+            if (_svc.DryRun) return new Opening(restore, plans, replacedIds, null, command);
             // Tools that cannot take a preset id are polled for the new session after launch (about a minute).
             if (ready.Any(p => _svc.Providers.Get(p.Tool) is { Capabilities.PresetSessionId: false })) ((IProgress<string>)waiting).Report(waitingText);
             var outcomes = await StartTaskPlanner.ExecuteAsync(ready, resumed, layout, target, _svc.Store, _svc.Terminal, _svc.Providers,
                 TimeSpan.FromSeconds(FindSessionSeconds), TimeSpan.FromSeconds(3), ct);
-            return new Opening(restore, plans, outcomes, command);
+            return new Opening(restore, plans, replacedIds, outcomes, command);
         }, o => OpenResult(o, startTasks.Select(t => t.Id).ToList(), names, onPending));
     }
 
@@ -905,9 +944,11 @@ public sealed partial class MainViewModel : ObservableObject
         string Name(string id) => _s.Format("taskName", names.TryGetValue(id, out var title) ? title : id);
         var resumed = o.Restore?.Open.Count ?? 0;
         var ready = o.Starts.Where(p => p.Error is null).ToList();
-        var skipped = (o.Restore?.Lines ?? []).Where(l => l.Kind != "OPEN")
+        // The task of each plan in o.Starts. A replaced task is named by its new session (or why that one cannot open), not by the resume.
+        var ids = startIds.Concat(o.Replaced).ToList();
+        var skipped = (o.Restore?.Lines ?? []).Where(l => l.Kind != "OPEN" && !o.Replaced.Contains(l.TaskId))
             .Select(l => _s.Format("reasonDetail", Name(l.TaskId), _s.Reason(l.Kind == "UNKNOWN" ? "unknown" : l.Detail)))
-            .Concat(o.Starts.Select((p, i) => (Plan: p, Id: startIds[i])).Where(x => x.Plan.Error is not null)
+            .Concat(o.Starts.Select((p, i) => (Plan: p, Id: ids[i])).Where(x => x.Plan.Error is not null)
                 .Select(x => _s.Format("reasonDetail", Name(x.Id), _s.Reason(x.Plan.Error))))
             .ToList();
         var text = resumed + ready.Count == 0 ? _s.Get("openNothing")
@@ -916,6 +957,9 @@ public sealed partial class MainViewModel : ObservableObject
             : resumed == 0 ? _s.Count("openDoneNew", ready.Count)
             : _s.Format("openDoneBoth", resumed, ready.Count);
         if (skipped.Count > 0) text += _s.Format("openSkipped", skipped.Count, string.Join(separator, skipped));
+        // Said apart: these tasks were ticked to be resumed, but got a new session.
+        var replaced = o.Starts.Skip(startIds.Count).Where(p => p.Error is null).Select(p => Name(p.Task!.Id)).ToList();
+        if (replaced.Count > 0) text += _s.Format(_svc.DryRun ? "openReplacedDryRun" : "openReplaced", string.Join(separator, replaced));
         // A skipped task is shown as an error even when others opened: otherwise it is easily taken for "nothing happened".
         if (o.Outcomes is not { } outcomes) return (text, skipped.Count > 0);
         // A new session that was not found, or could not be told apart, is attached by the next day-end record.

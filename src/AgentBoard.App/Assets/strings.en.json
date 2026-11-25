@@ -38,6 +38,8 @@
   "openNothing": "No sessions to open",
   "openSkipped": ", skipped {0}: {1}",
   "openNotAttached": "; no session attached to {0} (none found within {1} s, or another task of this launch has the same tool and folder): the next day-end record attaches it by its ticket",
+  "openReplaced": "; {0}: the earlier session left no conversation log, so a new session was started",
+  "openReplacedDryRun": "; {0}: the earlier session left no conversation log, so a new session would be started",
   "openBriefs": "; new sessions wait for your instructions, each brief is in tasks\\<task id>.brief.md",
   "openFailed": "Could not open: {0}",
   "taskName": "“{0}”",
@@ -85,6 +87,11 @@
   "missionNotSaved_one": "; 1 attachment was not saved (INFO.TXT says why)",
   "missionRunningSession": ". The open session was started without access to this folder; if it should read it, tell it the path: {0}",
   "missionCreateFailed": "Creating the Mission folder failed: {0}",
+  "missionMoved": "Moved the Mission folder of “{0}” to the group “{1}”: {2}",
+  "missionMovedCwd": "; its working folder is now {0}",
+  "missionMoveDryRun": "Dry run: would move the Mission folder of “{0}” to the group “{1}”: {2} (nothing was moved and no task was changed)",
+  "missionMoveDryRunCwd": "; its working folder would become {0}",
+  "missionMoveFailed": "The Mission folder was not moved: {0}",
   "mailAttached": ", {0} added to existing tasks",
   "mailClassifyFailed": " (classification failed: {0})",
   "mailFailed": "Fetching mail failed: {0}",
@@ -227,7 +234,11 @@
     "no-shell": "no usable PowerShell was found (Settings → Starting work → PowerShell for sessions)",
     "mission-no-thread": "the mail thread was not read",
     "mission-no-spec": "no task spec was written",
-    "mission-exists": "it already has a Mission folder"
+    "mission-exists": "it already has a Mission folder",
+    "mission-move-no-folder": "this task has no Mission folder",
+    "mission-move-bad-group": "a group name may only use letters, digits, _ and - (at most 40) and may not hold a ticket number",
+    "mission-move-same-group": "it is already in this group",
+    "mission-move-session": "this task's session works in this Mission folder; after the move that session could not be reopened"
   },
   "ui": {
     "mailBlock": {
@@ -290,7 +301,7 @@
       "settings": "Settings"
     },
     "banner": {
-      "dryRun": "Dry run: only opening terminals is simulated. “Open selected” and “Start and open” only show the command they would run, open no window and change no task. Everything else (Start, Mark done, Restore, Add task, Fetch mail, Create Mission folder, Save day-end record, Save settings) still runs and writes data."
+      "dryRun": "Dry run: only opening terminals and moving Mission folders are simulated. “Open selected” and “Start and open” only show the command they would run, open no window and change no task; “Move to another group” only says how it would move the folder. Everything else (Start, Mark done, Restore, Add task, Fetch mail, Create Mission folder, Save day-end record, Save settings) still runs and writes data."
     },
     "active": {
       "title": "Active",
@@ -327,7 +338,12 @@
       "none": "None yet",
       "missing": "The recorded folder no longer exists: {0}",
       "create": "Create Mission folder",
-      "createTip": "Builds the Mission folder from this mail (INFO.TXT and the attachments): one Claude call, about half a minute to a minute"
+      "createTip": "Builds the Mission folder from this mail (INFO.TXT and the attachments): one Claude call, about half a minute to a minute",
+      "move": "Move to another group",
+      "moveTip": "Moves this Mission folder to another group (a folder under Mission) and updates where the task records it; do not rename or move it in File Explorer",
+      "moveGroup": "Group",
+      "movePlaceholder": "Pick a group or type a new name",
+      "moveConfirm": "Move"
     },
     "note": {
       "editTip": "Edit “{0}” by hand",

@@ -25,7 +25,9 @@ for each task where it stands and what the next step is.
 - **Reopening sessions.** On the next day, tick the tasks on *Active* ("Select all closed" ticks every one that is not
   running) and press "Open selected": Windows Terminal opens each session again in its own folder, four to a tab in a 2×2
   grid or one tab each. A ticked task marked "No session" gets a new one in the same launch;
-  "Select all closed" never ticks those. "Open in", next to the layout on both pages, chooses where every launch lands:
+  "Select all closed" never ticks those. A ticked task whose session left no conversation log (a Claude Code pane closed
+  before its first prompt, say) can never be resumed, so it gets a new session in the same launch too, and the status
+  line names it. "Open in", next to the layout on both pages, chooses where every launch lands:
   a new window (the default), new tabs in the Windows Terminal window you used last, or splits of its focused pane.
 - **Opening the working folder.** Each row on *Active*, and its detail panel, has an "Open folder" button that opens the
   task's working folder in File Explorer. It is disabled, with the reason in its tooltip, when the task has no folder or
@@ -41,14 +43,21 @@ for each task where it stands and what the next step is.
   task in about half a minute to a minute. It needs what "Fetch mail" needs (the mail switch on, a search set, a usable
   connector, Claude Code found), leaves the task's state and session as they are, and never overwrites an existing
   folder. A task added by hand gets the button only once a mail thread has been attached to it.
+- **Moving a Mission folder to another group.** When a folder landed in the wrong group, "Move to another group" in its
+  box moves it to another folder under `Mission` (pick one, or type a new name) as that group's next free `PRO<n>`. The
+  task's record, the site line of `INFO.TXT` and a working folder inside the Mission folder follow, and a group folder
+  left empty is removed. It is refused while the task's session works inside the folder (that session could not be
+  reopened afterwards). Use it instead of renaming these folders in File Explorer, which cuts the task off from its folder.
 - **Adding tasks by hand.** "Add task" takes a title and, optionally, a ticket, category, brand, working folder and
   description.
 - **Starting work.** Tick tasks under *To start* (or just select one). Each task keeps its own working folder and tool:
   pick them under the list while the task is selected, and they are saved in its file. "Start" only moves the tasks to
   *Active*, marked "No session": no terminal opens. "Start and open" also opens a new session for each of them, all
-  in one Windows Terminal launch in the chosen layout (2×2 grid or one tab each); a task that cannot be opened (no
-  folder, a missing folder, …) stays where it is and the status line names it with the reason. On *Active*, a task
-  without a session shows its folder and tool in its detail panel, and "Open selected" opens a new session for it. For
+  in one Windows Terminal launch in the chosen layout (2×2 grid or one tab each). A task without a folder asks for one
+  first (the folder picker, one task at a time; the folder picked is saved in the task). A task that cannot be opened
+  (its picker cancelled, a missing folder, …) stays where it is and the status line names it with the reason. On
+  *Active*, a task without a session shows its folder and tool in its detail panel, and "Open selected" opens a new
+  session for it, asking for a missing folder the same way. For
   every new session the app writes the task brief to `tasks\<id>.brief.md`; a Claude Code session also gets access to the
   brief's folder and the task's Mission folder. By default the session waits for your instructions; with "New sessions
   read the task brief and begin" turned on, it starts on the brief at once.
@@ -102,8 +111,8 @@ dotnet test -c Release
 ```
 
 Try it on the invented demo data first ([demo/README.md](demo/README.md)). `--dry-run` makes "Open selected" and "Start
-and open" show the command they would run instead of opening anything (they change no task then); everything else,
-"Start" included, still writes:
+and open" show the command they would run instead of opening anything, and "Move to another group" say where the folder
+would go (they change no task then); everything else, "Start" included, still writes:
 
 ```powershell
 dotnet run --project src\AgentBoard.App -c Release -- --root demo\data --dry-run

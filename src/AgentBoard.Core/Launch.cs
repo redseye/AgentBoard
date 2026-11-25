@@ -158,16 +158,22 @@ public sealed class StartPlan
 
 public static class StartTaskPlanner
 {
+    /// <summary>
+    /// The new session of one task, as start-task.ps1 plans it. <paramref name="replaceSessionId"/> is the board's opt-in (the
+    /// script has none): a task that still holds that session is accepted although it has one, because the caller found that
+    /// this session left no conversation log and is not running, so it can never be resumed; the new session replaces it.
+    /// </summary>
     public static StartPlan Plan(TaskStore store, string id, string? cwd, IAgentProvider? provider, AppSettings settings, string briefTemplate,
-        ITerminalLauncher terminal, string? sessionId = null, PaneShell? shell = PaneShell.Pwsh)
+        ITerminalLauncher terminal, string? sessionId = null, PaneShell? shell = PaneShell.Pwsh, string? replaceSessionId = null)
     {
         var root = store.Root;
         var task = store.Load(id);
         var dir = !string.IsNullOrEmpty(cwd) ? cwd : task?.Cwd ?? "";
+        var replaces = replaceSessionId is not null && string.Equals(task?.Session?.SessionId, replaceSessionId, StringComparison.Ordinal);
         // Root is written unquoted into the pane command, so it must not need quoting.
         string? reason = root.IndexOfAny([' ', '"', '\'', ';']) >= 0 ? LaunchReasons.BadRoot
             : task is null ? LaunchReasons.UnknownTask
-            : !PmStatus.Is(task, PmStatus.Pending) && !PmStatus.Is(task, PmStatus.Active) || task.HasSession ? LaunchReasons.NotPending
+            : !PmStatus.Is(task, PmStatus.Pending) && !PmStatus.Is(task, PmStatus.Active) || task.HasSession && !replaces ? LaunchReasons.NotPending
             : dir.Length == 0 ? LaunchReasons.NoCwd
             : !Directory.Exists(dir) ? LaunchReasons.CwdMissing
             : provider is null ? LaunchReasons.UnknownTool

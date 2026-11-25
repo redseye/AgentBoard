@@ -220,6 +220,8 @@ public partial class MainWindow : Window, IUiHost
 
     public async Task<string?> PickFolderAsync(string title, string? startFolder)
     {
+        // A test run never shows the picker (its window is off-screen and nobody answers): as if it was cancelled.
+        if (_options.IsTestRun) return null;
         var options = new FolderPickerOpenOptions { Title = title, AllowMultiple = false };
         if (startFolder is not null) options.SuggestedStartLocation = await StorageProvider.TryGetFolderFromPathAsync(startFolder);
         var result = await StorageProvider.OpenFolderPickerAsync(options);
