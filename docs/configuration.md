@@ -26,11 +26,11 @@ reading and keeps it when saving; you may delete it.
 
 | Path | What it is |
 |---|---|
-| `tasks\<id>.json` | One file per task, in any state (to start, active, done). It also keeps the working folder (`cwd`) and the tool (`startTool`; missing: the `defaultTool` of `settings.json`) chosen for the task's new session. |
-| `tasks\<id>.brief.md` | The task brief, written each time a new session is opened for the task ("Start and open", or "Open selected" on a task without a session). "Start" alone writes none. |
+| `tasks\<id>.json` | One file per task, in any state (to start, active, done). It also keeps the working folder (`cwd`) and the tool (`startTool`; missing: the `defaultTool` of `settings.json`) chosen for the task's new session. Mail that fetching judged to be the same case as the task, so that it made no task of its own, is listed by thread id in `sameThreads` (missing: none); a later fetch skips those threads. |
+| `tasks\<id>.brief.md` | The task brief, written each time a new session is opened for the task ("Start and open", or "Open selected" on a task without a session or whose session left no transcript). "Start" alone writes none. |
 | `records\claude-sessions_<yyyyMMdd_HHmm>.json` | A day-end record: the sessions that were open, with their titles and last prompts. |
 | `records\claude-sessions_<yyyyMMdd_HHmm>.notes.json` | The summary of that record: topic, progress and next step per session. Missing when the summary failed. |
-| `Mission\<site>\PRO<n>\` | The Mission folder of one mail task, made by fetching mail or by "Create Mission folder" in a task's detail panel: `INFO.TXT` (header, task spec, the original mail text) and the attachments. The task file records its path. A new folder takes the number after the highest `PRO<n>` of that site, so it may reuse the number of a folder that no longer exists; an existing folder is never overwritten or reused. |
+| `Mission\<site>\PRO<n>\` | The Mission folder of one mail task, made by fetching mail or by "Create Mission folder" in a task's detail panel: `INFO.TXT` (header, task spec, the original mail text) and the attachments. The task file records its path. A new folder takes the number after the highest `PRO<n>` of that site, so it may reuse the number of a folder that no longer exists; an existing folder is never overwritten or reused. To put a folder in another site, use "Move to another group" in the task's detail panel rather than File Explorer: it takes that site's next number and updates the task file (and the site line of `INFO.TXT`) with it. |
 | `TASK_SPEC_TEMPLATE.md` | Optional: your own template for the task spec in Mission folders. Without it the app uses the one it ships with. |
 | `categories.json.bak` | The categories file as it was before the app last saved it (or `repo-config.json.bak`). Only one is kept. `settings.json` and `app-config.json` get no backup. |
 | `ABOUT-THIS-FOLDER.txt` | A short guide to these files (`資料夾說明.txt` when set up in Chinese). The setup wizard writes it only into a new or empty folder; you may delete it. |
@@ -72,7 +72,7 @@ number of the wrong type is ignored, so its default applies; text fields take an
 | Key | Type | Default | Meaning | Example |
 |---|---|---|---|---|
 | `defaultTool` | string | `"claude"` | The tool new sessions of tasks use, unless a task picked its own: `claude`, `codex`, `antigravity` or `opencode`. Ignored while that tool is off or not found; then the first usable tool is used. | `"codex"` |
-| `autoStartBrief` | bool | `false` | `true`: every new session opened for a task ("Start and open", or "Open selected" on a task without a session) gets the task brief as its first prompt and begins at once. `false`: it opens and waits for you. The brief is written to `tasks\<id>.brief.md` either way. | `true` |
+| `autoStartBrief` | bool | `false` | `true`: every new session opened for a task ("Start and open", or "Open selected" on a task without a session or whose session left no transcript) gets the task brief as its first prompt and begins at once. `false`: it opens and waits for you. The brief is written to `tasks\<id>.brief.md` either way. | `true` |
 | `tools` | object | Claude Code on, the others off | One object per tool id. | see below |
 | `tools.<id>.enabled` | bool | `true` for `claude`, else `false` | Whether the tool may be used; it must also be found on this computer. When the app saves, a tool that was not found is saved as `false`. | `true` |
 | `tools.<id>.executable` | string | `""` (found automatically) | A path that replaces the automatic lookup. May not contain `;` `"` `'` `` ` `` `\|` `&` `<` `>` or line breaks. | `"C:\\Tools\\claude.exe"` |
