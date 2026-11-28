@@ -384,7 +384,8 @@ public class NoteEditViewModelTests
         Assert.Equal("badEdit", AppOptions.Parse(["--edit", "title", "--screenshot", "x.png"]).Error);
 
         var main = File.ReadAllText(Path.Combine(Repo.App, "Views", "MainWindow.axaml"));
-        Assert.Equal(["SelectedActive.ProgressNote", "SelectedActive.NextNote", "SelectedDone.ProgressNote", "SelectedDone.NextNote"],
+        Assert.Equal(["SelectedActive.ProgressNote", "SelectedActive.NextNote", "SelectedDone.ProgressNote", "SelectedDone.NextNote",
+            "SelectedDeleted.ProgressNote", "SelectedDeleted.NextNote"],
             Regex.Matches(main, @"<views:NoteFieldView Grid\.Column=""\d"" DataContext=""\{Binding (\w+\.\w+)\}""/>").Select(m => m.Groups[1].Value).ToArray());
         var note = File.ReadAllText(Path.Combine(Repo.App, "Views", "NoteFieldView.axaml"));
         foreach (var command in new[] { "EditNoteCommand", "UseSummaryCommand", "SaveNoteCommand" })

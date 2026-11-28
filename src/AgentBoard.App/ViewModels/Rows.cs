@@ -134,6 +134,9 @@ public sealed partial class ActiveRow : ToolTagged
         Next = BoardRules.OneLine(task.Next);
         Folder = BoardRules.ShortFolder(task.Cwd);
         LastActivity = task.Session?.LastActivity ?? "";
+        Date = BoardRules.DateOf(task);
+        DateDetail = PendingRow.DateDetailOf(task, s, labelled: true);
+        WaitingTip = task.IsWaiting ? s.Format("ui.active.waitingSince", task.WaitingSince) : "";
         ToolName = task.Session is null ? "" : toolName;
         FullTitle = title;
         // The working folder's button: only an existing directory opens; otherwise the tooltip says why.
@@ -160,6 +163,15 @@ public sealed partial class ActiveRow : ToolTagged
     public string Folder { get; }
     public string LastActivity { get; }
     public string ToolName { get; }
+
+    /// <summary>The mail date as the pending page shows it: in the list (<see cref="BoardRules.DateOf"/>) and in the detail line.</summary>
+    public string Date { get; }
+    public string DateDetail { get; }
+    public bool HasDateDetail => DateDetail.Length > 0;
+
+    /// <summary>The task waits on someone else: a chip under its state, and "waiting since" with the time.</summary>
+    public bool IsWaiting => Task.IsWaiting;
+    public string WaitingTip { get; }
 
     public string FullTitle { get; }
     public string Cwd => Task.Cwd;
@@ -248,7 +260,15 @@ public sealed partial class PendingRow(PmTask task, Strings s, string? missionFo
     public string FromFull { get; } = task.Mail is not null ? task.Mail.From : task.IsManual ? s.Get("manualSource") : "";
 
     /// <summary>The detail line's date: the mail date, or "created on" with the creation time.</summary>
-    public string DateDetail { get; } = task.Mail is not null ? task.Mail.Date : s.Format("createdOn", task.CreatedAt);
+    public string DateDetail { get; } = DateDetailOf(task, s);
+
+    /// <summary>
+    /// The detail line's date of any page. The other pages pass <paramref name="labelled"/>: there no sender stands beside
+    /// it, so the mail date reads "mail received ...", and a task without a date shows nothing.
+    /// </summary>
+    public static string DateDetailOf(PmTask task, Strings s, bool labelled = false) =>
+        task.Mail is not null ? (labelled && task.Mail.Date.Length > 0 ? s.Format("mailReceivedOn", task.Mail.Date) : task.Mail.Date)
+        : labelled && task.CreatedAt.Length == 0 ? "" : s.Format("createdOn", task.CreatedAt);
 
     public string Description => Task.Description;
     public bool HasDescription => Description.Length > 0;
@@ -341,7 +361,7 @@ public sealed class RecordSessionRow : ToolTagged
     public bool MissingNote { get; }
 }
 
-/// <summary>One row of the done list, plus what its detail panel shows.</summary>
+/// <summary>One row of the done list (or of the deleted list, which shows the same), plus what its detail panel shows.</summary>
 public sealed class DoneRow(PmTask task, Strings s, string? missionFolder = null)
 {
     public PmTask Task { get; } = task;
@@ -357,6 +377,12 @@ public sealed class DoneRow(PmTask task, Strings s, string? missionFolder = null
     public string Cwd => Task.Cwd;
     public bool HasCwd => Cwd.Length > 0;
     public string DoneAt => Task.UpdatedAt;
+    public string DeletedAt => BoardRules.DeletedAtOf(Task);
+
+    /// <summary>The mail date as the pending page shows it: in the list (<see cref="BoardRules.DateOf"/>) and in the detail line.</summary>
+    public string Date { get; } = BoardRules.DateOf(task);
+    public string DateDetail { get; } = PendingRow.DateDetailOf(task, s, labelled: true);
+    public bool HasDateDetail => DateDetail.Length > 0;
 }
 
 /// <summary>A tool in a choice list (start row, default tool).</summary>

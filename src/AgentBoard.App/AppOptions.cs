@@ -1,14 +1,14 @@
 namespace AgentBoard.App;
 
 /// <summary>
-/// Command line: --root &lt;dir&gt;, --dry-run, --screenshot &lt;png&gt;, --tab active|pending|done|settings|records, --select &lt;taskId&gt;
+/// Command line: --root &lt;dir&gt;, --dry-run, --screenshot &lt;png&gt;, --tab active|pending|done|deleted|settings|records, --select &lt;taskId&gt;
 /// (with --tab records: a record's file name),
 /// --theme light|dark, --size &lt;W&gt;x&lt;H&gt; and --scroll-end (the page scrolled to its end; all three for screenshots), --dialog add-task|add-task-sample|confirm (only with
 /// --screenshot: the screenshot is of that dialog instead of the main window; nothing is saved), --section general|start|tools|mail|categories
 /// (the settings section shown), --mail-state connected|needs-auth|not-found|signed-out|no-claude|unknown (a canned connector check
 /// instead of the real one, for screenshots; it also sets the Claude Code sign-in it implies, on the settings page, in the first-run
 /// wizard and in the --dialog setup-&lt;step&gt; screenshots), --edit progress|next (only with --screenshot: the note editor of that
-/// field is opened on the task selected on an active or done page, showing its current text; nothing is saved),
+/// field is opened on the task selected on an active, done or deleted page, showing its current text; nothing is saved),
 /// and the test hook --self-test open|start|activate|mail (only with --dry-run): runs that action through the same code as its button,
 /// prints STATUS / COMMAND lines to stdout, takes the screenshot if asked, and exits. "open" is "Open selected" on the rows "Select
 /// all closed" ticks; "start" is "Start and open" on the first two tasks to start (only the command is shown); "activate" is the
@@ -17,8 +17,8 @@ namespace AgentBoard.App;
 /// </summary>
 public sealed class AppOptions
 {
-    // The index of a tab is MainViewModel.SelectedTab ("records" came later, so it is last here but not in the rail).
-    public static readonly string[] Tabs = ["active", "pending", "done", "settings", "records"];
+    // The index of a tab is MainViewModel.SelectedTab ("records" and "deleted" came later, so they are last here but not in the rail).
+    public static readonly string[] Tabs = ["active", "pending", "done", "settings", "records", "deleted"];
     public static readonly string[] Dialogs = ["add-task", "add-task-sample", "confirm", "unsaved", "setup-language", "setup-data", "setup-claude", "setup-tools",
         "setup-terminal", "setup-mail", "setup-ticket", "setup-categories", "setup-summary"];
 

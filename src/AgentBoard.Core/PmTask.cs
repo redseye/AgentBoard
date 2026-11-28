@@ -21,6 +21,9 @@ public static class PmStatus
     public const string Active = "active";
     public const string Done = "done";
 
+    /// <summary>Deleted on the board: the file stays (a mail fetch still knows its threads) and the deleted page can restore it.</summary>
+    public const string Deleted = "deleted";
+
     public static bool Is(PmTask task, string status) => string.Equals(task.Status, status, StringComparison.OrdinalIgnoreCase);
 }
 
@@ -86,6 +89,20 @@ public sealed class PmTask(JsonObject json)
         }
     }
 
+    /// <summary>
+    /// The status a deleted task had (top-level "deletedFrom": pending or active) and when it was deleted ("deletedAt", in
+    /// <see cref="PmTime.Pattern"/>); '' when absent. Setting '' removes the field.
+    /// </summary>
+    public string DeletedFrom { get => Get("deletedFrom"); set => SetText("deletedFrom", value); }
+    public string DeletedAt { get => Get("deletedAt"); set => SetText("deletedAt", value); }
+
+    /// <summary>
+    /// When an active task started waiting on someone else (top-level "waitingSince", in <see cref="PmTime.Pattern"/>); ''
+    /// when it is not waiting. Setting '' removes the field.
+    /// </summary>
+    public string WaitingSince { get => Get("waitingSince"); set => SetText("waitingSince", value); }
+    public bool IsWaiting => WaitingSince.Length > 0;
+
     /// <summary>A task the user added by hand (source "manual") rather than one from a mail or a session.</summary>
     public bool IsManual => string.Equals(Source, ManualTasks.Source, StringComparison.OrdinalIgnoreCase);
 
@@ -113,6 +130,12 @@ public sealed class PmTask(JsonObject json)
     void SetFlag(string name, bool value)
     {
         if (value) Json[name] = true;
+        else Json.Remove(name);
+    }
+
+    void SetText(string name, string value)
+    {
+        if (value.Length > 0) Json[name] = value;
         else Json.Remove(name);
     }
 

@@ -7,6 +7,8 @@
   "pendingSubtitle_one": "1 task; select it, then press “Start”",
   "doneSubtitle": "{0} tasks; restore one to Active or To start",
   "doneSubtitle_one": "1 task; restore it to Active or To start",
+  "deletedSubtitle": "{0} tasks; restore one to the page it was deleted from",
+  "deletedSubtitle_one": "1 task; restore it to the page it was deleted from",
   "stateRunning": "Running",
   "stateClosed": "Closed",
   "stateUnknown": "Unknown",
@@ -103,6 +105,9 @@
   "ok": "OK",
   "doneOk": "Marked “{0}” as done",
   "restoreOk": "Restored “{0}” to “{1}”",
+  "deleteOk": "Moved “{0}” to “Deleted”; you can restore it there",
+  "waitingOn": "Marked “{0}” as waiting",
+  "waitingOff": "“{0}” is no longer waiting",
   "needSelection": "Select a task in the list first",
   "browseTitle": "Choose a working folder",
   "browseTitleFor": "Choose a working folder for “{0}”",
@@ -152,7 +157,7 @@
   "args": {
     "rootNeedsFolder": "--root needs a folder",
     "screenshotNeedsFile": "--screenshot needs a file",
-    "badTab": "--tab must be active, pending, done, settings or records",
+    "badTab": "--tab must be active, pending, done, deleted, settings or records",
     "badDialog": "--dialog must be add-task, add-task-sample, confirm, unsaved or setup-<step> (language, data, claude, tools, terminal, mail, ticket, categories, summary)",
     "badSection": "--section must be general, start, tools, mail or categories",
     "badMailState": "--mail-state must be connected, needs-auth, not-found, signed-out, no-claude or unknown",
@@ -197,6 +202,7 @@
   },
   "manualSource": "Added by hand",
   "createdOn": "Added {0}",
+  "mailReceivedOn": "Mail received {0}",
   "recordsSubtitle": "{0} records; select one to see each session's topic, progress and next step at that time",
   "recordsSubtitle_one": "1 record; select it to see each session's topic, progress and next step at that time",
   "recordSessions": "{0} sessions",
@@ -211,7 +217,8 @@
   "statusName": {
     "active": "Active",
     "pending": "To start",
-    "done": "Done"
+    "done": "Done",
+    "deleted": "Deleted"
   },
   "reasons": {
     "already-running": "already running",
@@ -274,6 +281,7 @@
       "browseTip": "Choose a working folder",
       "browse": "Browse…",
       "markDone": "Mark done",
+      "delete": "Delete",
       "colTask": "Task",
       "next": "Next step",
       "dryRunCommand": "Dry-run command",
@@ -297,15 +305,19 @@
       "active": "Active",
       "pending": "To start",
       "done": "Done",
+      "deleted": "Deleted",
       "records": "Day-end records",
       "settings": "Settings"
     },
     "banner": {
-      "dryRun": "Dry run: only opening terminals and moving Mission folders are simulated. “Open selected” and “Start and open” only show the command they would run, open no window and change no task; “Move to another group” only says how it would move the folder. Everything else (Start, Mark done, Restore, Add task, Fetch mail, Create Mission folder, Save day-end record, Save settings) still runs and writes data."
+      "dryRun": "Dry run: only opening terminals and moving Mission folders are simulated. “Open selected” and “Start and open” only show the command they would run, open no window and change no task; “Move to another group” only says how it would move the folder. Everything else (Start, Mark done, Waiting, Delete, Restore, Add task, Fetch mail, Create Mission folder, Save day-end record, Save settings) still runs and writes data."
     },
     "active": {
       "title": "Active",
       "openSelected": "Open selected",
+      "waiting": "Waiting",
+      "notWaiting": "Not waiting",
+      "waitingSince": "Waiting since {0}",
       "selectAllClosed": "Select all closed",
       "layout": "Layout",
       "layoutGrid": "2×2 grid",
@@ -385,6 +397,16 @@
       "detailHint": "Select a task above to see its Mission folder, progress and next step here.",
       "emptyTitle": "No finished tasks yet",
       "emptyText": "Select a task under “Active” or “To start” and press “Mark done” to move it here."
+    },
+    "deleted": {
+      "title": "Deleted",
+      "restoreTip": "Puts the task back where it was deleted from: Active or To start",
+      "restore": "Restore",
+      "colDeletedAt": "Deleted",
+      "deletedAtPrefix": "Deleted ",
+      "detailHint": "Select a task above to see its Mission folder, progress and next step here.",
+      "emptyTitle": "No deleted tasks",
+      "emptyText": "Select a task under “Active” or “To start” and press “Delete” to move it here. Its file stays, so fetching mail does not bring it back."
     },
     "records": {
       "title": "Day-end records",

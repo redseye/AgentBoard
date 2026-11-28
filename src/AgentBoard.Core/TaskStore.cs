@@ -70,12 +70,50 @@ public sealed class TaskStore(string root)
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
 
-    /// <summary>Loads the task, sets its status (pending, active or done) and saves it.</summary>
+    /// <summary>Loads the task, sets its status (pending, active or done) and saves it. A done task is no longer waiting.</summary>
     public void SetStatus(string id, string status)
     {
         var task = Load(id) ?? throw new InvalidOperationException($"Task not found: {id}");
         task.Status = status;
+        if (PmStatus.Is(task, PmStatus.Done)) task.WaitingSince = "";
         Save(task);
+    }
+
+    /// <summary>
+    /// Marks a task as waiting on someone else ("waitingSince", the time) or clears that; nothing else in the file changes.
+    /// Nothing is written when the task is already in that state (a waiting task keeps the time it started waiting).
+    /// </summary>
+    public void SetWaiting(string id, bool waiting)
+    {
+        var task = Load(id) ?? throw new InvalidOperationException($"Task not found: {id}");
+        if (task.IsWaiting == waiting) return;
+        task.WaitingSince = waiting ? PmTime.Now() : "";
+        Save(task);
+    }
+
+    /// <summary>
+    /// Deletes a task on the board: it becomes deleted, with the status it had ("deletedFrom") and the time ("deletedAt").
+    /// The file stays, and its other fields, its Mission folder and its session are left as they are.
+    /// </summary>
+    public void Delete(string id)
+    {
+        var task = Load(id) ?? throw new InvalidOperationException($"Task not found: {id}");
+        task.DeletedFrom = task.Status;
+        task.DeletedAt = PmTime.Now();
+        task.Status = PmStatus.Deleted;
+        Save(task);
+    }
+
+    /// <summary>Puts a deleted task back (<see cref="BoardRules.RestoreDeletedStatus"/>) without the two delete fields; returns its new status.</summary>
+    public string Undelete(string id)
+    {
+        var task = Load(id) ?? throw new InvalidOperationException($"Task not found: {id}");
+        var status = BoardRules.RestoreDeletedStatus(task);
+        task.Status = status;
+        task.DeletedFrom = "";
+        task.DeletedAt = "";
+        Save(task);
+        return status;
     }
 
     /// <summary>

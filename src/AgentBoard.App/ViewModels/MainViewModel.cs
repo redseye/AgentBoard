@@ -193,11 +193,13 @@ public sealed partial class MainViewModel : ObservableObject
 
     // The pages of the navigation rail (SelectedTab stays the single source, as --tab sets it; the indexes are AppOptions.Tabs).
     public const int RecordsTab = 4;
+    public const int DeletedTab = 5;
     public bool IsActivePage { get => SelectedTab == 0; set { if (value) SelectedTab = 0; } }
     public bool IsPendingPage { get => SelectedTab == 1; set { if (value) SelectedTab = 1; } }
     public bool IsDonePage { get => SelectedTab == 2; set { if (value) SelectedTab = 2; } }
     public bool IsSettingsPage { get => SelectedTab == 3; set { if (value) SelectedTab = 3; } }
     public bool IsRecordsPage { get => SelectedTab == RecordsTab; set { if (value) SelectedTab = RecordsTab; } }
+    public bool IsDeletedPage { get => SelectedTab == DeletedTab; set { if (value) SelectedTab = DeletedTab; } }
 
     partial void OnSelectedTabChanged(int value)
     {
@@ -206,6 +208,7 @@ public sealed partial class MainViewModel : ObservableObject
         OnPropertyChanged(nameof(IsDonePage));
         OnPropertyChanged(nameof(IsSettingsPage));
         OnPropertyChanged(nameof(IsRecordsPage));
+        OnPropertyChanged(nameof(IsDeletedPage));
         // The records are read from disk whenever their page is opened (a save may have added one meanwhile).
         if (value == RecordsTab) LoadRecords();
         SeedChoices();
@@ -518,6 +521,7 @@ public sealed partial class MainViewModel : ObservableObject
         var selActive = SelectedActive?.Id;
         var selPending = SelectedPending?.Id;
         var selDone = SelectedDone?.Id;
+        var selDeleted = SelectedDeleted?.Id;
 
         ActiveRows.Clear();
         foreach (var t in BoardRules.Active(all))
@@ -532,10 +536,13 @@ public sealed partial class MainViewModel : ObservableObject
             PendingRows.Add(new PendingRow(t, _s, MissionFolders.FolderOf(_svc.Root, t), UpdateButtons) { IsChecked = tickedPending.Contains(t.Id) });
         DoneRows.Clear();
         foreach (var t in BoardRules.Done(all)) DoneRows.Add(new DoneRow(t, _s, MissionFolders.FolderOf(_svc.Root, t)));
+        DeletedRows.Clear();
+        foreach (var t in BoardRules.Deleted(all)) DeletedRows.Add(new DoneRow(t, _s, MissionFolders.FolderOf(_svc.Root, t)));
 
         SelectedActive = ActiveRows.FirstOrDefault(r => r.Id == selActive);
         SelectedPending = PendingRows.FirstOrDefault(r => r.Id == selPending);
         SelectedDone = DoneRows.FirstOrDefault(r => r.Id == selDone);
+        SelectedDeleted = DeletedRows.FirstOrDefault(r => r.Id == selDeleted);
         UpdateCounts();
         UpdateButtons();
     }
@@ -578,6 +585,7 @@ public sealed partial class MainViewModel : ObservableObject
                 return record is not null;
             case "pending": SelectedPending = PendingRows.FirstOrDefault(r => r.Id == id); return SelectedPending is not null;
             case "done": SelectedDone = DoneRows.FirstOrDefault(r => r.Id == id); return SelectedDone is not null;
+            case "deleted": SelectedDeleted = DeletedRows.FirstOrDefault(r => r.Id == id); return SelectedDeleted is not null;
             default: SelectedActive = ActiveRows.FirstOrDefault(r => r.Id == id); return SelectedActive is not null;
         }
     }
@@ -622,6 +630,7 @@ public sealed partial class MainViewModel : ObservableObject
         CanOpen = !busy && !locked && ActiveRows.Any(r => r.IsChecked) && _paneShell is not null;
         CanSelectAll = ActiveRows.Any(r => r.CanTick && r.State == RunState.Closed);
         CanDoneActive = !busy && SelectedActive is not null;
+        WaitingButtonText = _s.Get(SelectedActive is { IsWaiting: true } ? "ui.active.notWaiting" : "ui.active.waiting");
         CanSave = !busy && ClaudeInstalled;
         var mailBlocked = MailBlocker();
         CanMail = !busy && ClaudeInstalled && mailBlocked is null;
@@ -636,6 +645,7 @@ public sealed partial class MainViewModel : ObservableObject
         // Not while a job runs: picking writes the task file.
         CanPickFolder = !busy && _choiceTask is not null;
         CanRestore = !busy && SelectedDone is not null;
+        CanRestoreDeleted = !busy && SelectedDeleted is not null;
         CanRefresh = !busy;
         // Not while a save or mail fetch runs: they write task files too.
         CanAddTask = !busy;
@@ -655,12 +665,15 @@ public sealed partial class MainViewModel : ObservableObject
         ActiveCount = ActiveRows.Count;
         PendingCount = PendingRows.Count;
         DoneCount = DoneRows.Count;
+        DeletedCount = DeletedRows.Count;
         ActiveSubtitle = _s.Count("activeSubtitle", ActiveCount, ActiveRows.Count(r => r.State == RunState.Running));
         PendingSubtitle = _s.Count("pendingSubtitle", PendingCount);
         DoneSubtitle = _s.Count("doneSubtitle", DoneCount);
+        DeletedSubtitle = _s.Count("deletedSubtitle", DeletedCount);
         OnPropertyChanged(nameof(HasActive));
         OnPropertyChanged(nameof(HasPending));
         OnPropertyChanged(nameof(HasDone));
+        OnPropertyChanged(nameof(HasDeleted));
     }
 
     // ------------------------------------------------------------------ long operations

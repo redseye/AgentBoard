@@ -4,6 +4,7 @@
   "activeSubtitle": "共 {0} 筆，其中 {1} 個執行中",
   "pendingSubtitle": "共 {0} 筆，勾選或選一筆後按「開工」",
   "doneSubtitle": "共 {0} 筆，可以恢復到進行中或待開工",
+  "deletedSubtitle": "共 {0} 筆，可以恢復到刪除前所在的頁面",
   "stateRunning": "執行中",
   "stateClosed": "未開啟",
   "stateUnknown": "無法偵測",
@@ -92,6 +93,9 @@
   "ok": "確定",
   "doneOk": "已將「{0}」標為完成",
   "restoreOk": "已將「{0}」恢復到「{1}」",
+  "deleteOk": "已將「{0}」移到「已刪除」，可以在那裡恢復",
+  "waitingOn": "已將「{0}」標為等待中",
+  "waitingOff": "已取消「{0}」的等待",
   "needSelection": "請先在清單中選一筆任務",
   "browseTitle": "選擇工作資料夾",
   "browseTitleFor": "選擇「{0}」的工作資料夾",
@@ -141,7 +145,7 @@
   "args": {
     "rootNeedsFolder": "--root 後面要接資料夾",
     "screenshotNeedsFile": "--screenshot 後面要接檔案",
-    "badTab": "--tab 只能是 active、pending、done、settings 或 records",
+    "badTab": "--tab 只能是 active、pending、done、deleted、settings 或 records",
     "badDialog": "--dialog 只能是 add-task、add-task-sample、confirm、unsaved 或 setup-<步驟>（language、data、claude、tools、terminal、mail、ticket、categories、summary）",
     "badSection": "--section 只能是 general、start、tools、mail 或 categories",
     "badMailState": "--mail-state 只能是 connected、needs-auth、not-found、signed-out、no-claude 或 unknown",
@@ -186,6 +190,7 @@
   },
   "manualSource": "自行新增",
   "createdOn": "建立於 {0}",
+  "mailReceivedOn": "來信於 {0}",
   "recordsSubtitle": "共 {0} 次，選一次查看當時每個工作階段的主題、做到哪、下一步",
   "recordSessions": "{0} 個工作階段",
   "recordHeader": "{0} {1} 的收工紀錄",
@@ -197,7 +202,8 @@
   "statusName": {
     "active": "進行中",
     "pending": "待開工",
-    "done": "已完成"
+    "done": "已完成",
+    "deleted": "已刪除"
   },
   "reasons": {
     "already-running": "已在執行",
@@ -260,6 +266,7 @@
       "browseTip": "選擇工作資料夾",
       "browse": "瀏覽…",
       "markDone": "標為完成",
+      "delete": "刪除",
       "colTask": "任務",
       "next": "下一步",
       "dryRunCommand": "試跑指令",
@@ -283,15 +290,19 @@
       "active": "進行中",
       "pending": "待開工",
       "done": "已完成",
+      "deleted": "已刪除",
       "records": "收工紀錄",
       "settings": "設定"
     },
     "banner": {
-      "dryRun": "試跑模式：只有開啟終端機和搬移 Mission 資料夾是模擬的。「開啟所選」與「開工並開啟」只會顯示將執行的指令，不會開啟任何視窗，也不會變更任務；「移到其他分組」只會說明會怎麼搬移。其他動作（開工、標為完成、恢復、新增任務、收信、建立 Mission 資料夾、收工記錄、儲存設定）仍會真的執行並寫入資料。"
+      "dryRun": "試跑模式：只有開啟終端機和搬移 Mission 資料夾是模擬的。「開啟所選」與「開工並開啟」只會顯示將執行的指令，不會開啟任何視窗，也不會變更任務；「移到其他分組」只會說明會怎麼搬移。其他動作（開工、標為完成、等待中、刪除、恢復、新增任務、收信、建立 Mission 資料夾、收工記錄、儲存設定）仍會真的執行並寫入資料。"
     },
     "active": {
       "title": "進行中",
       "openSelected": "開啟所選",
+      "waiting": "等待中",
+      "notWaiting": "取消等待",
+      "waitingSince": "等待中，自 {0}",
       "selectAllClosed": "全選未開啟",
       "layout": "版面",
       "layoutGrid": "2x2 分割",
@@ -371,6 +382,16 @@
       "detailHint": "在上方選一筆任務，這裡會顯示它的 Mission 資料夾、做到哪和下一步。",
       "emptyTitle": "還沒有已完成的任務",
       "emptyText": "在「進行中」或「待開工」選一筆任務按「標為完成」，就會移到這裡。"
+    },
+    "deleted": {
+      "title": "已刪除",
+      "restoreTip": "放回刪除前所在的頁面：進行中或待開工",
+      "restore": "恢復",
+      "colDeletedAt": "刪除時間",
+      "deletedAtPrefix": "刪除於 ",
+      "detailHint": "在上方選一筆任務，這裡會顯示它的 Mission 資料夾、做到哪和下一步。",
+      "emptyTitle": "沒有已刪除的任務",
+      "emptyText": "在「進行中」或「待開工」選一筆任務按「刪除」，就會移到這裡。任務檔案會保留，所以之後收信不會再把它建回來。"
     },
     "records": {
       "title": "收工紀錄",

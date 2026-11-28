@@ -97,6 +97,13 @@
                 <Border Grid.Column="2" Classes="count"><TextBlock Text="{Binding DoneCount}"/></Border>
               </Grid>
             </RadioButton>
+            <RadioButton Classes="nav" GroupName="Nav" IsChecked="{Binding IsDeletedPage}">
+              <Grid ColumnDefinitions="Auto,*,Auto">
+                <ctl:Icon Data="{DynamicResource Icon.Remove}"/>
+                <TextBlock Grid.Column="1" Text="{l:Tr ui.nav.deleted}" Margin="10,0" VerticalAlignment="Center"/>
+                <Border Grid.Column="2" Classes="count"><TextBlock Text="{Binding DeletedCount}"/></Border>
+              </Grid>
+            </RadioButton>
             <RadioButton Classes="nav" GroupName="Nav" IsChecked="{Binding IsRecordsPage}">
               <Grid ColumnDefinitions="Auto,*">
                 <ctl:Icon Data="{DynamicResource Icon.Records}"/>
@@ -160,6 +167,9 @@
                 <TextBlock Classes="subtitle" Text="{Binding ActiveSubtitle}"/>
               </StackPanel>
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <!-- Waiting (a toggle: its label says what it does) and Delete act on the task Mark done acts on and are enabled the same way. -->
+                <Button Content="{Binding WaitingButtonText}" Command="{Binding ToggleWaitingCommand}" IsEnabled="{Binding CanDoneActive}"/>
+                <Button Content="{l:Tr ui.common.delete}" Command="{Binding DeleteActiveCommand}" IsEnabled="{Binding CanDoneActive}"/>
                 <Button Content="{l:Tr ui.common.markDone}" Command="{Binding MarkDoneActiveCommand}" IsEnabled="{Binding CanDoneActive}"/>
                 <Button Classes="primary" Command="{Binding OpenSelectedCommand}" IsEnabled="{Binding CanOpen}">
                   <StackPanel Orientation="Horizontal" Spacing="8">
@@ -198,29 +208,36 @@
               <Panel>
                 <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasActive}">
                   <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
-                    <Grid ColumnDefinitions="32,Auto,3*,4*,Auto,Auto">
+                    <!-- The mail date (as on To start) is the last column; like Last activity it gives way in a narrow window, where the detail panel still shows it. -->
+                    <Grid ColumnDefinitions="32,Auto,3*,4*,Auto,Auto,Auto">
                       <TextBlock Grid.Column="1" Classes="head" Width="120" Text="{l:Tr ui.active.colState}"/>
                       <TextBlock Grid.Column="2" Classes="head" Margin="0,0,16,0" Text="{l:Tr ui.common.colTask}"/>
                       <TextBlock Grid.Column="3" Classes="head" Margin="0,0,16,0" Text="{l:Tr ui.common.next}"/>
                       <TextBlock Grid.Column="4" Classes="head" Width="124" Text="{l:Tr ui.active.colTool}"/>
                       <TextBlock Grid.Column="5" Classes="head wide" Width="104" Margin="0" Text="{l:Tr ui.active.colLastActivity}"/>
+                      <TextBlock Grid.Column="6" Classes="head wide" Width="88" Margin="12,0,0,0" Text="{l:Tr ui.pending.colDate}" ToolTip.Tip="{l:Tr ui.pending.colDateTip}"/>
                     </Grid>
                   </Border>
                   <ListBox Grid.Row="1" Classes="board" ItemsSource="{Binding ActiveRows}" SelectedItem="{Binding SelectedActive}" SelectionMode="Single"
                            ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
                       <DataTemplate x:DataType="vm:ActiveRow">
-                        <Grid ColumnDefinitions="32,Auto,3*,4*,Auto,Auto" Background="Transparent" MinHeight="54">
+                        <Grid ColumnDefinitions="32,Auto,3*,4*,Auto,Auto,Auto" Background="Transparent" MinHeight="54">
                           <CheckBox IsChecked="{Binding IsChecked}" IsEnabled="{Binding CanTick}" VerticalAlignment="Center" MinWidth="0" Padding="0"/>
-                          <!-- Wide enough for the longest state word. -->
-                          <Panel Grid.Column="1" Width="120" Margin="0,0,12,0" HorizontalAlignment="Left">
+                          <!-- Wide enough for the longest state word. A waiting task's chip sits under its state, so the title keeps its width. -->
+                          <StackPanel Grid.Column="1" Width="120" Margin="0,0,12,0" HorizontalAlignment="Left" VerticalAlignment="Center" Spacing="4">
                             <Border Classes="pill" Classes.running="{Binding IsRunningState}" Classes.warn="{Binding IsUnknownState}">
                               <StackPanel Orientation="Horizontal" Spacing="6">
                                 <Ellipse/>
                                 <TextBlock Text="{Binding StateText}"/>
                               </StackPanel>
                             </Border>
-                          </Panel>
+                            <!-- In the dry-run banner's amber, so a waiting task stands out under the grey state pill (and on a selected row). -->
+                            <Border Classes="tag" IsVisible="{Binding IsWaiting}" ToolTip.Tip="{Binding WaitingTip}"
+                                    Background="{DynamicResource WarnBgBrush}" BorderBrush="{DynamicResource WarnBorderBrush}" BorderThickness="1">
+                              <TextBlock Text="{l:Tr ui.active.waiting}" Foreground="{DynamicResource WarnFgBrush}"/>
+                            </Border>
+                          </StackPanel>
                           <StackPanel Grid.Column="2" VerticalAlignment="Center" Spacing="4" Margin="0,0,16,0">
                             <TextBlock Classes="cell" Margin="0" FontWeight="SemiBold" Text="{Binding Title}" ToolTip.Tip="{Binding FullTitle}"/>
                             <!-- The folder button sits before the folder text, so it takes no column width; its 32 px hit area overhangs the line. -->
@@ -244,6 +261,7 @@
                             </Border>
                           </Panel>
                           <TextBlock Grid.Column="5" Classes="caption wide" Width="104" Text="{Binding LastActivity}" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="6" Classes="caption wide" Width="88" Margin="12,0,0,0" Text="{Binding Date}" VerticalAlignment="Center"/>
                         </Grid>
                       </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -285,6 +303,12 @@
                                 Classes.agy="{Binding SelectedActive.IsAgy}" Classes.opencode="{Binding SelectedActive.IsOpenCode}">
                           <TextBlock Text="{Binding SelectedActive.ToolName}"/>
                         </Border>
+                        <Border Classes="tag" IsVisible="{Binding SelectedActive.IsWaiting, FallbackValue=False}" Margin="0,0,10,4"
+                                Background="{DynamicResource WarnBgBrush}" BorderBrush="{DynamicResource WarnBorderBrush}" BorderThickness="1">
+                          <TextBlock Text="{Binding SelectedActive.WaitingTip}" Foreground="{DynamicResource WarnFgBrush}"/>
+                        </Border>
+                        <TextBlock Classes="caption" Margin="0,1,14,4" VerticalAlignment="Center" Text="{Binding SelectedActive.DateDetail}"
+                                   IsVisible="{Binding SelectedActive.HasDateDetail, FallbackValue=False}"/>
                         <!-- A long path is trimmed so the button after it stays in view. -->
                         <DockPanel Margin="0,0,14,4">
                           <ctl:Icon DockPanel.Dock="Left" Data="{DynamicResource Icon.Folder}" Width="15" Height="15" Margin="0,0,5,0" Foreground="{DynamicResource TextTertiaryBrush}"/>
@@ -347,6 +371,7 @@
               <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <TextBlock Classes="error" Text="{Binding ClaudeMissingText}" IsVisible="{Binding ClaudeMissing}" VerticalAlignment="Center"
                            MaxWidth="360" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip.Tip="{Binding ClaudeMissingText}"/>
+                <Button Content="{l:Tr ui.common.delete}" Command="{Binding DeletePendingCommand}" IsEnabled="{Binding CanDonePending}"/>
                 <Button Content="{l:Tr ui.common.markDone}" Command="{Binding MarkDonePendingCommand}" IsEnabled="{Binding CanDonePending}"/>
                 <Button Command="{Binding StartAndOpenCommand}" IsEnabled="{Binding CanStartOpen}" ToolTip.Tip="{l:Tr ui.pending.startOpenTip}">
                   <StackPanel Orientation="Horizontal" Spacing="8">
@@ -511,17 +536,18 @@
               <Panel>
                 <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasDone}">
                   <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
-                    <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
                       <TextBlock Grid.Column="0" Classes="head" Width="104" Text="{l:Tr ui.common.colTicket}"/>
                       <TextBlock Grid.Column="1" Classes="head" Margin="0,0,16,0" Text="{l:Tr ui.common.colTask}"/>
                       <TextBlock Grid.Column="2" Classes="head" Width="118" Margin="0" Text="{l:Tr ui.done.colDoneAt}"/>
+                      <TextBlock Grid.Column="3" Classes="head" Width="88" Margin="12,0,0,0" Text="{l:Tr ui.pending.colDate}" ToolTip.Tip="{l:Tr ui.pending.colDateTip}"/>
                     </Grid>
                   </Border>
                   <ListBox Grid.Row="1" Classes="board" ItemsSource="{Binding DoneRows}" SelectedItem="{Binding SelectedDone}" SelectionMode="Single"
                            ScrollViewer.HorizontalScrollBarVisibility="Disabled">
                     <ListBox.ItemTemplate>
                       <DataTemplate x:DataType="vm:DoneRow">
-                        <Grid ColumnDefinitions="Auto,*,Auto" Background="Transparent" MinHeight="54">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" Background="Transparent" MinHeight="54">
                           <Panel Grid.Column="0" Width="104" Margin="0,0,12,0">
                             <Border Classes="chip" IsVisible="{Binding HasTicket}"><TextBlock Text="{Binding Ticket}"/></Border>
                           </Panel>
@@ -530,6 +556,7 @@
                             <TextBlock Classes="caption" Text="{Binding Folder}" TextTrimming="CharacterEllipsis"/>
                           </StackPanel>
                           <TextBlock Grid.Column="2" Classes="caption" Width="118" Text="{Binding DoneAt}" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="3" Classes="caption" Width="88" Margin="12,0,0,0" Text="{Binding Date}" VerticalAlignment="Center"/>
                         </Grid>
                       </DataTemplate>
                     </ListBox.ItemTemplate>
@@ -560,6 +587,8 @@
                         <Border Classes="chip" IsVisible="{Binding SelectedDone.HasTicket}" Margin="0,0,8,4">
                           <TextBlock Text="{Binding SelectedDone.Ticket}"/>
                         </Border>
+                        <TextBlock Classes="caption" Margin="0,1,14,4" VerticalAlignment="Center" Text="{Binding SelectedDone.DateDetail}"
+                                   IsVisible="{Binding SelectedDone.HasDateDetail, FallbackValue=False}"/>
                         <TextBlock Classes="caption" Margin="0,1,0,4" VerticalAlignment="Center">
                           <Run Text="{l:Tr ui.done.doneAtPrefix}"/><Run Text="{Binding SelectedDone.DoneAt}"/>
                         </TextBlock>
@@ -575,6 +604,104 @@
                     <Grid ColumnDefinitions="*,24,*">
                       <views:NoteFieldView Grid.Column="0" DataContext="{Binding SelectedDone.ProgressNote}"/>
                       <views:NoteFieldView Grid.Column="2" DataContext="{Binding SelectedDone.NextNote}"/>
+                    </Grid>
+                  </StackPanel>
+                </ScrollViewer>
+              </Panel>
+            </Border>
+          </Grid>
+
+          <!-- ======================= Deleted (the done page's layout) ======================= -->
+          <Grid IsVisible="{Binding IsDeletedPage}" Margin="{DynamicResource PagePadding}">
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto"/>
+              <RowDefinition Height="*" MinHeight="150"/>
+              <RowDefinition Height="10"/>
+              <RowDefinition Height="0.6*" MinHeight="150"/>
+            </Grid.RowDefinitions>
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,14">
+              <StackPanel VerticalAlignment="Center">
+                <TextBlock Classes="pageTitle" Text="{l:Tr ui.deleted.title}"/>
+                <TextBlock Classes="subtitle" Text="{Binding DeletedSubtitle}"/>
+              </StackPanel>
+              <Button Grid.Column="1" Classes="primary" Command="{Binding RestoreDeletedCommand}" IsEnabled="{Binding CanRestoreDeleted}" VerticalAlignment="Center"
+                      ToolTip.Tip="{l:Tr ui.deleted.restoreTip}">
+                <StackPanel Orientation="Horizontal" Spacing="8">
+                  <ctl:Icon Data="{DynamicResource Icon.Undo}" Width="16" Height="16"/>
+                  <TextBlock Text="{l:Tr ui.deleted.restore}" VerticalAlignment="Center"/>
+                </StackPanel>
+              </Button>
+            </Grid>
+            <Border Grid.Row="1" Classes="card" MinHeight="120" ClipToBounds="True">
+              <Panel>
+                <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasDeleted}">
+                  <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
+                    <Grid ColumnDefinitions="Auto,*,Auto,Auto">
+                      <TextBlock Grid.Column="0" Classes="head" Width="104" Text="{l:Tr ui.common.colTicket}"/>
+                      <TextBlock Grid.Column="1" Classes="head" Margin="0,0,16,0" Text="{l:Tr ui.common.colTask}"/>
+                      <TextBlock Grid.Column="2" Classes="head" Width="118" Margin="0" Text="{l:Tr ui.deleted.colDeletedAt}"/>
+                      <TextBlock Grid.Column="3" Classes="head" Width="88" Margin="12,0,0,0" Text="{l:Tr ui.pending.colDate}" ToolTip.Tip="{l:Tr ui.pending.colDateTip}"/>
+                    </Grid>
+                  </Border>
+                  <ListBox Grid.Row="1" Classes="board" ItemsSource="{Binding DeletedRows}" SelectedItem="{Binding SelectedDeleted}" SelectionMode="Single"
+                           ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+                    <ListBox.ItemTemplate>
+                      <DataTemplate x:DataType="vm:DoneRow">
+                        <Grid ColumnDefinitions="Auto,*,Auto,Auto" Background="Transparent" MinHeight="54">
+                          <Panel Grid.Column="0" Width="104" Margin="0,0,12,0">
+                            <Border Classes="chip" IsVisible="{Binding HasTicket}"><TextBlock Text="{Binding Ticket}"/></Border>
+                          </Panel>
+                          <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="3" Margin="0,0,16,0">
+                            <TextBlock Classes="cell" Margin="0" Text="{Binding Title}" ToolTip.Tip="{Binding Title}"/>
+                            <TextBlock Classes="caption" Text="{Binding Folder}" TextTrimming="CharacterEllipsis"/>
+                          </StackPanel>
+                          <TextBlock Grid.Column="2" Classes="caption" Width="118" Text="{Binding DeletedAt}" VerticalAlignment="Center"/>
+                          <TextBlock Grid.Column="3" Classes="caption" Width="88" Margin="12,0,0,0" Text="{Binding Date}" VerticalAlignment="Center"/>
+                        </Grid>
+                      </DataTemplate>
+                    </ListBox.ItemTemplate>
+                  </ListBox>
+                </Grid>
+                <StackPanel IsVisible="{Binding !HasDeleted}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" Margin="24">
+                  <ctl:Icon Data="{DynamicResource Icon.Remove}" Width="36" Height="36" Foreground="{DynamicResource TextTertiaryBrush}" HorizontalAlignment="Center"/>
+                  <TextBlock Text="{l:Tr ui.deleted.emptyTitle}" FontSize="15" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                  <TextBlock Classes="caption" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460"
+                             Text="{l:Tr ui.deleted.emptyText}"/>
+                </StackPanel>
+              </Panel>
+            </Border>
+
+            <GridSplitter Grid.Row="2" Classes="rows" ResizeDirection="Rows" HorizontalAlignment="Stretch"/>
+
+            <Border Grid.Row="3" Classes="card">
+              <Panel>
+                <TextBlock IsVisible="{Binding !HasDeletedSelection}" Classes="caption" Text="{l:Tr ui.deleted.detailHint}"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <ScrollViewer IsVisible="{Binding HasDeletedSelection}" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                  <StackPanel Margin="{DynamicResource CardPadding}" Spacing="14">
+                    <StackPanel Spacing="8">
+                      <SelectableTextBlock Text="{Binding SelectedDeleted.Title}" FontSize="{DynamicResource FontSizeSubtitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                      <WrapPanel Orientation="Horizontal">
+                        <Border Classes="chip" IsVisible="{Binding SelectedDeleted.HasTicket}" Margin="0,0,8,4">
+                          <TextBlock Text="{Binding SelectedDeleted.Ticket}"/>
+                        </Border>
+                        <TextBlock Classes="caption" Margin="0,1,14,4" VerticalAlignment="Center" Text="{Binding SelectedDeleted.DateDetail}"
+                                   IsVisible="{Binding SelectedDeleted.HasDateDetail, FallbackValue=False}"/>
+                        <TextBlock Classes="caption" Margin="0,1,0,4" VerticalAlignment="Center">
+                          <Run Text="{l:Tr ui.deleted.deletedAtPrefix}"/><Run Text="{Binding SelectedDeleted.DeletedAt}"/>
+                        </TextBlock>
+                      </WrapPanel>
+                      <Grid ColumnDefinitions="Auto,*" IsVisible="{Binding SelectedDeleted.HasCwd}">
+                        <ctl:Icon Data="{DynamicResource Icon.Folder}" Width="15" Height="15" Foreground="{DynamicResource TextTertiaryBrush}"
+                                  VerticalAlignment="Top" Margin="0,1,5,0"/>
+                        <SelectableTextBlock Grid.Column="1" Text="{Binding SelectedDeleted.Cwd}" FontSize="{DynamicResource FontSizeCaption}"
+                                             Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap"/>
+                      </Grid>
+                    </StackPanel>
+                    <views:MissionBoxView DataContext="{Binding SelectedDeleted.Mission}"/>
+                    <Grid ColumnDefinitions="*,24,*">
+                      <views:NoteFieldView Grid.Column="0" DataContext="{Binding SelectedDeleted.ProgressNote}"/>
+                      <views:NoteFieldView Grid.Column="2" DataContext="{Binding SelectedDeleted.NextNote}"/>
                     </Grid>
                   </StackPanel>
                 </ScrollViewer>

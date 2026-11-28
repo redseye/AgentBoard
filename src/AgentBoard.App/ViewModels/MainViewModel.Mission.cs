@@ -86,7 +86,7 @@ public sealed partial class MainViewModel
     void SyncMoveEditor()
     {
         if (_moveView is not { } open) return;
-        var view = new[] { SelectedActive?.Mission, SelectedPending?.Mission, SelectedDone?.Mission }
+        var view = new[] { SelectedActive?.Mission, SelectedPending?.Mission, SelectedDone?.Mission, SelectedDeleted?.Mission }
             .FirstOrDefault(m => m is { HasMission: true } && m.TaskId == open.TaskId && m.Group == open.Group);
         if (view is null)
         {

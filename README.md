@@ -13,8 +13,11 @@ for each task where it stands and what the next step is.
 
 ## What it does
 
-- **A task board with three states.** *To start*, *Active* and *Done*. Mark a task done, restore it later; a restored task
-  goes back to Active when it has a session, else to To start.
+- **A task board with four states.** *To start*, *Active*, *Done* and *Deleted*. Mark a task done, restore it later; a
+  restored task goes back to Active when it has a session, else to To start. A task that is a duplicate or not yours can
+  be deleted from To start or Active: it moves to *Deleted* (its file stays, so a later mail fetch does not bring it
+  back), and "Restore" there puts it back where it was. An active task blocked on someone else can be marked "Waiting":
+  it stays on Active with a "Waiting" chip under its state.
 - **A day-end record.** "Save day-end record" records the sessions that are open, and your own Claude Code writes, for each
   one, the topic, the progress and the next step. Each task on the board takes those over, and every record stays
   readable under *Day-end records*. When the summary fails, the list of sessions is still saved.
@@ -37,7 +40,7 @@ for each task where it stands and what the next step is.
   short summary and suggested working folders. For each one the app makes a Mission folder,
   `Mission\<site>\PRO<n>`, with an `INFO.TXT` (a task spec written by Claude, then the original mail text as it was) and
   the mail's attachments. A thread whose ticket number matches an existing task is added to that task instead.
-- **A Mission box in every detail panel.** *To start*, *Active* and *Done* show the selected task's Mission folder: its
+- **A Mission box in every detail panel.** *To start*, *Active*, *Done* and *Deleted* show the selected task's Mission folder: its
   path, "Open folder" and the files in it. A mail task without a Mission folder, or whose folder is gone, gets
   "Create Mission folder" instead, in any state: one Claude call with read-only Gmail tools builds the folder for that one
   task in about half a minute to a minute. It needs what "Fetch mail" needs (the mail switch on, a search set, a usable

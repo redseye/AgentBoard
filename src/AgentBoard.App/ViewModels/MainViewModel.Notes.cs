@@ -5,7 +5,7 @@ using AgentBoard.Core;
 namespace AgentBoard.App.ViewModels;
 
 /// <summary>
-/// Progress and next step written by hand on the active and done detail panels: one field at a time, with its draft here.
+/// Progress and next step written by hand on the active, done and deleted detail panels: one field at a time, with its draft here.
 /// Saving re-reads the task file and writes only that field and its manual flag, which the day-end record then leaves
 /// alone; "use the summary again" clears the flag. Nothing is edited while a job runs (the single-job rule).
 /// </summary>
@@ -13,6 +13,7 @@ public sealed partial class MainViewModel
 {
     const int ActivePageIndex = 0;
     const int DonePageIndex = 2;
+    const int DeletedPageIndex = DeletedTab;
 
     /// <summary>The field open in the editor: its task, which field, the page it is on and the text it started from.</summary>
     sealed record NoteEdit(string TaskId, string TaskTitle, NoteField Field, string Label, int Page, string Original);
@@ -38,9 +39,10 @@ public sealed partial class MainViewModel
     async Task EditNote(NoteView? note)
     {
         if (note is null || _job is not null || note.IsEditing) return;
-        // Only a field of the task selected on the active or done page.
+        // Only a field of the task selected on the active, done or deleted page.
         var page = ReferenceEquals(SelectedActive?.Note(note.Field), note) ? ActivePageIndex
-            : ReferenceEquals(SelectedDone?.Note(note.Field), note) ? DonePageIndex : -1;
+            : ReferenceEquals(SelectedDone?.Note(note.Field), note) ? DonePageIndex
+            : ReferenceEquals(SelectedDeleted?.Note(note.Field), note) ? DeletedPageIndex : -1;
         if (page < 0) return;
         if (HasUnsavedNote && !await ConfirmDiscardNoteAsync()) return;
         CloseNoteEditor();
@@ -100,6 +102,7 @@ public sealed partial class MainViewModel
     {
         ActivePageIndex => SelectedActive?.Note(field),
         DonePageIndex => SelectedDone?.Note(field),
+        DeletedPageIndex => SelectedDeleted?.Note(field),
         _ => null,
     };
 
@@ -123,7 +126,7 @@ public sealed partial class MainViewModel
     async Task<bool> ConfirmDiscardNoteAsync() =>
         Host is not null && await Host.ConfirmAsync(UnsavedNoteQuestion, _s.Get("settingsUnsavedCaption"));
 
-    /// <summary>Before marking done or restoring a task: true when nothing unsaved is lost (the user agreed, or there was nothing).</summary>
+    /// <summary>Before marking done, deleting or restoring a task: true when nothing unsaved is lost (the user agreed, or there was nothing).</summary>
     async Task<bool> MayLeaveNoteAsync(string taskId)
     {
         if (_noteEdit?.TaskId != taskId) return true;
@@ -137,6 +140,9 @@ public sealed partial class MainViewModel
 
     partial void OnSelectedDoneChanged(DoneRow? oldValue, DoneRow? newValue) =>
         GuardNoteLeave(DonePageIndex, oldValue?.Id, newValue?.Id, () => SelectedDone = oldValue, () => SelectedDone = newValue);
+
+    partial void OnSelectedDeletedChanged(DoneRow? oldValue, DoneRow? newValue) =>
+        GuardNoteLeave(DeletedPageIndex, oldValue?.Id, newValue?.Id, () => SelectedDeleted = oldValue, () => SelectedDeleted = newValue);
 
     /// <summary>Leaving the page of an open editor (called by the tab change); true when the question was started.</summary>
     bool GuardNoteTab(int oldTab, int newTab) =>

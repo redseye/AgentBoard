@@ -373,6 +373,12 @@ public static class BoardRules
     /// <summary>The status a done task goes back to: active when it has a session to resume, otherwise pending.</summary>
     public static string RestoreStatus(PmTask task) => task.Session is { SessionId.Length: > 0 } ? PmStatus.Active : PmStatus.Pending;
 
+    /// <summary>The status a deleted task goes back to: the one it was deleted from (pending or active), else as <see cref="RestoreStatus"/>.</summary>
+    public static string RestoreDeletedStatus(PmTask task) =>
+        string.Equals(task.DeletedFrom, PmStatus.Active, StringComparison.OrdinalIgnoreCase) ? PmStatus.Active
+        : string.Equals(task.DeletedFrom, PmStatus.Pending, StringComparison.OrdinalIgnoreCase) ? PmStatus.Pending
+        : RestoreStatus(task);
+
     public static List<PmTask> Active(IEnumerable<PmTask> tasks) => tasks.Where(t => PmStatus.Is(t, PmStatus.Active))
         .OrderByDescending(t => t.Session?.LastActivity ?? "", Text).ThenByDescending(t => t.UpdatedAt, Text).ToList();
 
@@ -386,6 +392,13 @@ public static class BoardRules
 
     public static List<PmTask> Done(IEnumerable<PmTask> tasks) => tasks.Where(t => PmStatus.Is(t, PmStatus.Done))
         .OrderByDescending(t => t.UpdatedAt, Text).ToList();
+
+    /// <summary>Newest first by <see cref="DeletedAtOf"/>.</summary>
+    public static List<PmTask> Deleted(IEnumerable<PmTask> tasks) => tasks.Where(t => PmStatus.Is(t, PmStatus.Deleted))
+        .OrderByDescending(DeletedAtOf, Text).ToList();
+
+    /// <summary>When a deleted task was deleted: its deletedAt, else (a file edited by hand) its updatedAt.</summary>
+    public static string DeletedAtOf(PmTask task) => task.DeletedAt.Length > 0 ? task.DeletedAt : task.UpdatedAt;
 
     /// <summary>The folder choices of a task to open a new session for: its cwd, then its candidates, without blanks or repeats.</summary>
     public static List<string> FolderChoices(PmTask task) =>

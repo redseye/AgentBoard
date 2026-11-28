@@ -1004,7 +1004,7 @@ public class MissionCreateTests
     public void Every_detail_panel_uses_the_one_mission_box_and_its_button_explains_itself()
     {
         var main = File.ReadAllText(Path.Combine(Repo.App, "Views", "MainWindow.axaml"));
-        Assert.Equal(["SelectedActive", "SelectedPending", "SelectedDone"],
+        Assert.Equal(["SelectedActive", "SelectedPending", "SelectedDone", "SelectedDeleted"],
             Regex.Matches(main, @"<views:MissionBoxView DataContext=""\{Binding (\w+)\.Mission\}""/>").Select(m => m.Groups[1].Value).ToArray());
         Assert.DoesNotContain("Classes=\"mission\"", main);                       // no copies of the box left
         var box = File.ReadAllText(Path.Combine(Repo.App, "Views", "MissionBoxView.axaml"));
