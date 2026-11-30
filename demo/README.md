@@ -11,7 +11,8 @@ dotnet run --project src\AgentBoard.App -c Release -- --root demo\data --dry-run
 
 What it holds:
 
-- `tasks\`: four active tasks, four to start (two with a Mission folder, one added by hand) and three done.
+- `tasks\`: four active tasks (one marked "Waiting"), four to start (two with a Mission folder, one added by hand) and
+  three done.
 - `records\`: two day-end records with their summaries (`*.notes.json`).
 - `Mission\WEB_ACM\PRO1` and `Mission\BATCH_INI\PRO1`: an `INFO.TXT` each and a generated chart as the attachment.
 - `settings.json` and `categories.json`: neutral options and categories (mail search `from:example.com`).

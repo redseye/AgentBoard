@@ -17,14 +17,16 @@ for each task where it stands and what the next step is.
   restored task goes back to Active when it has a session, else to To start. A task that is a duplicate or not yours can
   be deleted from To start or Active: it moves to *Deleted* (its file stays, so a later mail fetch does not bring it
   back), and "Restore" there puts it back where it was. An active task blocked on someone else can be marked "Waiting":
-  it stays on Active with a "Waiting" chip under its state.
+  it stays on Active with a "Waiting" chip under its state. Like *To start*, the *Active*, *Done* and *Deleted* lists
+  show the date of the task's mail (or the day the task was created, when it did not come from mail) in a "Date"
+  column, and their detail panels show it as "Mail received …" (or "Added …").
 - **A day-end record.** "Save day-end record" records the sessions that are open, and your own Claude Code writes, for each
   one, the topic, the progress and the next step. Each task on the board takes those over, and every record stays
   readable under *Day-end records*. When the summary fails, the list of sessions is still saved.
-- **Your own progress and next step.** On *Active* and *Done*, the pencil next to "Progress" or "Next step" lets you
-  rewrite that field yourself, for example with what has to happen before you mark the task done (Ctrl+Enter saves, Esc
-  cancels). A field you saved is tagged "Edited by you" and later day-end records leave it alone, while their summary
-  still shows under *Day-end records*; "Use the summary again" hands it back to the summary.
+- **Your own progress and next step.** On *Active*, *Done* and *Deleted*, the pencil next to "Progress" or "Next step"
+  lets you rewrite that field yourself, for example with what has to happen before you mark the task done (Ctrl+Enter
+  saves, Esc cancels). A field you saved is tagged "Edited by you" and later day-end records leave it alone, while their
+  summary still shows under *Day-end records*; "Use the summary again" hands it back to the summary.
 - **Reopening sessions.** On the next day, tick the tasks on *Active* ("Select all closed" ticks every one that is not
   running) and press "Open selected": Windows Terminal opens each session again in its own folder, four to a tab in a 2×2
   grid or one tab each. A ticked task marked "No session" gets a new one in the same launch;
@@ -107,7 +109,7 @@ Optional:
 From a fresh clone, in PowerShell:
 
 ```powershell
-git clone <repository-url> AgentBoard
+git clone https://github.com/redseye/AgentBoard.git
 cd AgentBoard
 dotnet build -c Release
 dotnet test -c Release
