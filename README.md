@@ -45,10 +45,12 @@ for each task where it stands and what the next step is.
   `Mission\<site>\PRO<n>`, with an `INFO.TXT` (a task spec written by Claude, then the original mail text as it was) and
   the mail's attachments. A thread whose ticket number matches an existing task is added to that task instead.
   Fetching also notices replies: an extra step reads the message list of every thread found whose task is to start,
-  active or done (metadata only: senders and labels, no message text; ten threads per Claude call). When someone other
-  than you and your coworkers (Settings › Mail › Own senders; mail you sent never counts) wrote a new message in a
+  active or done (metadata only: senders, labels and dates, no message text; ten threads per Claude call). When someone
+  other than you and your coworkers (Settings › Mail › Own senders; mail you sent never counts) wrote a new message in a
   task's thread, the task shows a "New reply" chip on *To start*, *Active* or *Done* (a waiting task stops waiting, and
-  the status stays) until you press "Got it" in its detail panel or mark it done.
+  the status stays) until you press "Got it" in its detail panel or mark it done. The first time fetching reads a thread
+  the task already had, such a message counts when it is dated after the task was created, so that fetch may flag
+  several older tasks at once.
 - **A Mission box in every detail panel.** *To start*, *Active*, *Done* and *Deleted* show the selected task's Mission folder: its
   path, "Open folder" and the files in it. A mail task without a Mission folder, or whose folder is gone, gets
   "Create Mission folder" instead, in any state: one Claude call with read-only Gmail tools builds the folder for that one

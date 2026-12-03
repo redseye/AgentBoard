@@ -169,8 +169,8 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
         + PmJson.Array(CategoriesOf(config)).ToJsonString()
         + "},\"brand\":{\"type\":\"string\"},\"summary\":{\"type\":\"string\"},\"sameAs\":{\"type\":\"string\"}},\"required\":[\"threadId\",\"category\",\"brand\",\"summary\"]}}},\"required\":[\"threads\"]}";
 
-    /// <summary>The replies answer schema: per thread, every message with its id, its sender and whether the user sent it.</summary>
-    public const string RepliesSchema = "{\"type\":\"object\",\"properties\":{\"threads\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"threadId\":{\"type\":\"string\"},\"messages\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"from\":{\"type\":\"string\"},\"sent\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"from\",\"sent\"]}}},\"required\":[\"threadId\",\"messages\"]}}},\"required\":[\"threads\"]}";
+    /// <summary>The replies answer schema: per thread, every message with its id, its sender, whether the user sent it and its date ('' when none).</summary>
+    public const string RepliesSchema = "{\"type\":\"object\",\"properties\":{\"threads\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"threadId\":{\"type\":\"string\"},\"messages\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"from\":{\"type\":\"string\"},\"sent\":{\"type\":\"boolean\"},\"date\":{\"type\":\"string\"}},\"required\":[\"id\",\"from\",\"sent\",\"date\"]}}},\"required\":[\"threadId\",\"messages\"]}}},\"required\":[\"threads\"]}";
 
     public const string StepSearch = "search";
     public const string StepClassify = "classify";
@@ -198,8 +198,8 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
         """.ReplaceLineEndings("\n");
 
     /// <summary>
-    /// The replies step for some threads: each read with metadata only (no bodies), every message listed with its sender and
-    /// whether it carries the SENT label (the user's own mail).
+    /// The replies step for some threads: each read with metadata only (no bodies), every message listed with its sender,
+    /// whether it carries the SENT label (the user's own mail) and its date.
     /// </summary>
     public static string RepliesPrompt(IEnumerable<string> threadIds, GmailTools tools) =>
         $$"""
@@ -207,16 +207,23 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
         Do not read message bodies and do not use any other tool. Do not skip any listed thread.
         For every listed thread return:
         - threadId: the thread id exactly as listed
-        - messages: every message of the thread, none skipped or merged, each with id (the message id exactly as the tool returned it), from (the sender's email address only, no display name) and sent (true when the message's labelIds contain SENT, otherwise false)
-        Output JSON only: {"threads":[{"threadId":"...","messages":[{"id":"...","from":"...","sent":false}]}]}
+        - messages: every message of the thread, none skipped or merged, each with id (the message id exactly as the tool returned it), from (the sender's email address only, no display name), sent (true when the message's labelIds contain SENT, otherwise false) and date (the message's date exactly as the tool returned it, such as 2026-01-02T03:04:05Z; empty when the tool gave none)
+        Output JSON only: {"threads":[{"threadId":"...","messages":[{"id":"...","from":"...","sent":false,"date":"..."}]}]}
         Threads:
         {{string.Join("\n", threadIds)}}
         """.ReplaceLineEndings("\n");
 
     public sealed record Thread(string ThreadId, string Date, string From, string Subject);
 
-    /// <summary>A message of a thread as the replies step read it: its id, the sender's address, and whether the user sent it (the SENT label).</summary>
-    public sealed record MessageMeta(string Id, string From, bool Sent);
+    /// <summary>
+    /// A message of a thread as the replies step read it: its id, the sender's address, whether the user sent it (the SENT
+    /// label), and its date (null when the answer gave none that parses).
+    /// </summary>
+    public sealed record MessageMeta(string Id, string From, bool Sent, DateTimeOffset? Date = null);
+
+    /// <summary>A message date of the replies answer (invariant culture; no offset given means UTC), or null when it is missing or does not parse.</summary>
+    public static DateTimeOffset? MessageDate(string? text) =>
+        DateTimeOffset.TryParse((text ?? "").Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var date) ? date : null;
 
     /// <summary>A Gmail message id as a number (16 hex digits whose high bits are the time, so a later message has a larger id), or null.</summary>
     public static ulong? MessageIdValue(string? id) =>
@@ -366,14 +373,15 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
             catch (Exception ex) { repliesFailure ??= PmJson.ShortReason(ex); }
         }
         // A thread that joins a task from before this run (by ticket or as the same case) is new to it; any other thread
-        // without a baseline is only remembered. A task made in this run is never flagged.
+        // without a baseline is remembered, with a reply only when someone else wrote in it after the task was created. A
+        // task made in this run is never flagged.
         for (var i = 0; i < results.Count; i++)
         {
             var (thread, action, task) = results[i];
             if (!read.TryGetValue(thread.ThreadId, out var messages)) continue;
             var isNew = created.Contains(task);
             var (changed, replied) = Observe(task, thread.ThreadId, messages, rules.Mail, newToTask: action == "attached" && !isNew);
-            replied = replied && FlagNewReply(task);
+            replied = replied && !isNew && FlagNewReply(task);
             if ((changed || replied) && !isNew) touched.Add(task);
             if (replied && action == "known") results[i] = (thread, "replied", task);
         }
@@ -446,8 +454,8 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
     }
 
     /// <summary>
-    /// The replies answer by thread id: each thread's messages with a Gmail hex id, trimmed ("sent" only when true); a thread
-    /// listed twice keeps its first entry.
+    /// The replies answer by thread id: each thread's messages with a Gmail hex id, trimmed ("sent" only when true; "date"
+    /// as <see cref="MessageDate"/> reads it); a thread listed twice keeps its first entry.
     /// </summary>
     public static Dictionary<string, List<MessageMeta>> ReadReplies(JsonObject answer)
     {
@@ -458,7 +466,7 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
             if (tid.Length == 0 || threads.ContainsKey(tid)) continue;
             threads[tid] = PmJson.Items(t["messages"]).OfType<JsonObject>()
                 .Select(m => new MessageMeta(PmJson.Str(m["id"]).Trim(), PmJson.Str(m["from"]).Trim(),
-                    string.Equals(PmJson.Str(m["sent"]), "true", StringComparison.OrdinalIgnoreCase)))
+                    string.Equals(PmJson.Str(m["sent"]), "true", StringComparison.OrdinalIgnoreCase), MessageDate(PmJson.Str(m["date"]))))
                 .Where(m => MessageIdValue(m.Id) is not null).ToList();
         }
         return threads;
@@ -468,9 +476,11 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
     /// Compares the messages the replies step read of a thread with what the task last saw of it (<see cref="PmTask.SeenOf"/>),
     /// remembers the new state (the number of messages read; the newest id seen so far) and says whether the task changed and
     /// whether there is a reply. A message is a reply when the user did not send it and its sender is not one of the user's
-    /// own. A thread the task has not seen is only remembered, unless it joins the task now (<paramref name="newToTask"/>):
-    /// then any reply among its messages counts. A seen thread has a reply when a message newer than the newest one seen is
-    /// a reply. A thread without messages is left alone.
+    /// own. A thread that joins the task now (<paramref name="newToTask"/>) has a reply when any of its messages is one. A
+    /// thread the task had but has not seen yet has a reply when a message dated after the task was created
+    /// (<see cref="CreatedBefore"/>) is one; a message without a date, or a task without a readable createdAt, never counts
+    /// there. A seen thread has a reply when a message newer than the newest one seen is a reply. Every thread with messages
+    /// is remembered; a thread without messages is left alone.
     /// </summary>
     public static (bool Changed, bool Replied) Observe(PmTask task, string threadId, IReadOnlyList<MessageMeta> messages, MailSettings mail, bool newToTask)
     {
@@ -478,13 +488,25 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
         bool IsReply(MessageMeta m) => !m.Sent && !mail.IsOwnSender(m.From);
         var seen = task.SeenOf(threadId);
         var replied = seen is null
-            ? newToTask && messages.Any(IsReply)
+            ? newToTask ? messages.Any(IsReply) : messages.Any(m => CreatedBefore(task, m.Date) && IsReply(m))
             : MessageIdValue(seen.NewestId) is ulong last && messages.Any(m => MessageIdValue(m.Id) > last && IsReply(m));
         var newest = messages.Select(m => m.Id).Prepend(seen?.NewestId ?? "").MaxBy(MessageIdValue) ?? "";
         var now = new ThreadSeen(messages.Count, newest);
         if (now == seen) return (false, replied);
         task.SetSeen(threadId, now);
         return (true, replied);
+    }
+
+    /// <summary>
+    /// Whether the task was created before a message date: createdAt (<see cref="PmTime.Pattern"/>, local time) names a minute,
+    /// so the date must fall in a later minute. False when there is no date or createdAt does not parse.
+    /// </summary>
+    public static bool CreatedBefore(PmTask task, DateTimeOffset? date)
+    {
+        if (date is not { } d || !DateTime.TryParseExact(task.CreatedAt, PmTime.Pattern, CultureInfo.InvariantCulture, DateTimeStyles.None, out var created)) return false;
+        // The local minute as UTC ticks, with the offset local time had then (never throws, not even for a skipped hour).
+        var createdUtcTicks = created.Ticks - TimeZoneInfo.Local.GetUtcOffset(created).Ticks;
+        return d.UtcTicks >= createdUtcTicks + TimeSpan.TicksPerMinute;
     }
 
     /// <summary>A task a new reply can be flagged on: to start, active or done (never a deleted one).</summary>

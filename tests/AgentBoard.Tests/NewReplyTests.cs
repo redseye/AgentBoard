@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using AgentBoard.App;
@@ -339,6 +340,165 @@ public class NewReplyTests
         var task = PmTask.Create("M-x", "mail", PmStatus.Pending);
         Assert.Equal((false, false), MailFetcher.Observe(task, "th2", read["th2"], new MailSettings(), newToTask: true));
         Assert.Null(task.Json["seenThreads"]);
+    }
+
+    [Fact]
+    public void The_replies_answer_reads_each_message_s_date_and_an_answer_without_dates_still_reads()
+    {
+        var read = MailFetcher.ReadReplies(Json.Obj("""
+            { "threads": [
+              { "threadId": "th1", "messages": [
+                  { "id": "19a0000000000a01", "from": "a@example.com", "sent": false, "date": "2026-11-21T03:04:05Z" },
+                  { "id": "19a0000000000a02", "from": "b@example.com", "sent": false, "date": " 2026-11-21T11:04:05+08:00 " },
+                  { "id": "19a0000000000a03", "from": "c@example.com", "sent": false, "date": "2026-11-21 03:04" },
+                  { "id": "19a0000000000a04", "from": "d@example.com", "sent": false, "date": "" },
+                  { "id": "19a0000000000a05", "from": "e@example.com", "sent": false, "date": "not a date" },
+                  { "id": "19a0000000000a06", "from": "f@example.com", "sent": false, "date": { "x": 1 } },
+                  { "id": "19a0000000000a07", "from": "g@example.com", "sent": true } ] },
+              { "threadId": "th2", "messages": [ { "id": "19a0000000000b01", "from": "h@example.com", "sent": false } ] }
+            ] }
+            """));
+
+        var at = new DateTimeOffset(2026, 11, 21, 3, 4, 5, TimeSpan.Zero);
+        Assert.Equal([at, at, at.AddSeconds(-5), null, null, null, null], read["th1"].Select(m => m.Date));
+        Assert.Equal(TimeSpan.FromHours(8), read["th1"][1].Date!.Value.Offset);       // the same instant, as written
+        Assert.Equal(TimeSpan.Zero, read["th1"][2].Date!.Value.Offset);               // no offset: UTC, as the tool's dates are
+        Assert.Equal(new MailFetcher.MessageMeta("19a0000000000a07", "g@example.com", true), read["th1"][6]);
+        // The shape from before dates: every message reads, without a date.
+        Assert.Equal([new MailFetcher.MessageMeta("19a0000000000b01", "h@example.com", false)], read["th2"]);
+    }
+
+    [Fact]
+    public void The_replies_step_asks_for_each_message_s_date_and_still_reads_metadata_only()
+    {
+        var schema = Json.Obj(MailFetcher.RepliesSchema);
+        var message = schema["properties"]!["threads"]!["items"]!["properties"]!["messages"]!["items"]!;
+        Assert.Equal("string", (string)message["properties"]!["date"]!["type"]!);
+        Assert.Equal(["id", "from", "sent", "date"], message["required"]!.AsArray().Select(n => (string)n!));
+        var prompt = MailFetcher.RepliesPrompt(["th1"], GmailTools.Default);
+        Assert.Contains("and date (the message's date exactly as the tool returned it, such as 2026-01-02T03:04:05Z; empty when the tool gave none)", prompt);
+        Assert.Contains("\"sent\":false,\"date\":\"...\"", prompt);
+        Assert.Contains("with messageFormat METADATA_ONLY", prompt);
+        Assert.Equal(GmailTools.Default.Read, MailFetcher.RepliesAllowedTools(GmailTools.Default));
+    }
+
+    const string CreatedAt = "2026-11-20 10:00";                                    // local time, as task files store it
+
+    /// <summary>A local time of this machine's zone written as the UTC date the tool gives (2026-11-20T02:01:00Z where local time is UTC+8).</summary>
+    static string Utc(string local) =>
+        new DateTimeOffset(DateTime.ParseExact(local, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture)).UtcDateTime
+            .ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);
+
+    /// <summary>The same instant as a local time of this machine, written with an offset <paramref name="shiftHours"/> away from the local one.</summary>
+    static string Shifted(string local, int shiftHours)
+    {
+        var instant = new DateTimeOffset(DateTime.ParseExact(local, "yyyy-MM-dd HH:mm:ss", CultureInfo.InvariantCulture));
+        return instant.ToOffset(instant.Offset + TimeSpan.FromHours(shiftHours)).ToString("yyyy-MM-dd'T'HH:mm:sszzz", CultureInfo.InvariantCulture);
+    }
+
+    static MailFetcher.MessageMeta Dated(string id, string from, string? date, bool sent = false) => new(id, from, sent, MailFetcher.MessageDate(date));
+
+    static PmTask TaskCreated(string createdAt)
+    {
+        var task = PmTask.Create("QA00000841", "mail", PmStatus.Active);
+        task.CreatedAt = createdAt;
+        return task;
+    }
+
+    [Theory]
+    [InlineData(CreatedAt, "2026-11-23 09:00:00", Client, false, true)]           // someone else wrote days after the task was made
+    [InlineData(CreatedAt, "2026-11-20 10:01:00", Client, false, true)]           // the next minute
+    [InlineData(CreatedAt, "2026-11-19 16:00:00", Client, false, false)]          // before the task
+    [InlineData(CreatedAt, "2026-11-20 10:00:00", Client, false, false)]          // equal
+    [InlineData(CreatedAt, "2026-11-20 10:00:59", Client, false, false)]          // in the minute createdAt names
+    [InlineData(CreatedAt, "2026-11-23 09:00:00", "alias@example.com", true, false)]  // sent by the user
+    [InlineData(CreatedAt, "2026-11-23 09:00:00", Me, false, false)]              // an own address
+    [InlineData(CreatedAt, "2026-11-23 09:00:00", Coworker, false, false)]        // under an own domain
+    [InlineData(CreatedAt, null, Client, false, false)]                           // no date
+    [InlineData("", "2026-11-23 09:00:00", Client, false, false)]                 // a task without createdAt
+    [InlineData("2026-11-20 10:00:00", "2026-11-23 09:00:00", Client, false, false)]  // a createdAt that is not in the stored pattern
+    public void A_thread_seen_for_the_first_time_has_a_reply_when_someone_else_wrote_after_the_task_was_created(
+        string createdAt, string? local, string from, bool sent, bool expected)
+    {
+        var task = TaskCreated(createdAt);
+        var mail = new MailSettings { OwnSenders = ["me@example.net", "example.org"] };
+        // The mail the task came from (before it was made), then the message under test.
+        var messages = new[] { Dated(Id1, Client, Utc("2026-11-19 15:00:00")), Dated(Id2, from, local is null ? null : Utc(local), sent) };
+
+        Assert.Equal((true, expected), MailFetcher.Observe(task, "th1", messages, mail, newToTask: false));
+        Assert.Equal(new ThreadSeen(2, Id2), task.SeenOf("th1"));                     // remembered in every case
+    }
+
+    [Fact]
+    public void The_creation_time_is_local_and_the_message_dates_are_compared_as_instants()
+    {
+        // Each date is written so that reading its digits as local time would put it on the wrong side of createdAt.
+        foreach (var (date, expected) in new[]
+        {
+            (Shifted("2026-11-20 10:01:00", -2), true),                              // local 10:01, its digits say 08:01
+            (Shifted("2026-11-20 09:59:59", +2), false),                             // local 09:59, its digits say 11:59
+            (Utc("2026-11-20 10:01:00"), true),
+            (Utc("2026-11-20 09:59:59"), false),
+        })
+        {
+            var task = TaskCreated(CreatedAt);
+            Assert.Equal((true, expected), MailFetcher.Observe(task, "th1", [Dated(Id1, Client, date)], new MailSettings(), newToTask: false));
+        }
+    }
+
+    [Fact]
+    public void The_dates_count_only_on_first_sight_a_joining_thread_and_a_seen_thread_keep_their_rules()
+    {
+        var mail = new MailSettings();
+        // A thread that joins the task now: any reply counts, whatever its date (none, or before the task).
+        var joining = TaskCreated(CreatedAt);
+        Assert.Equal((true, true), MailFetcher.Observe(joining, "re1", [Dated(Id1, Client, Utc("2026-11-19 15:00:00"))], mail, newToTask: true));
+        Assert.Equal((true, true), MailFetcher.Observe(joining, "re2", [Dated(Id1, Client, null)], mail, newToTask: true));
+
+        // A seen thread: only a message newer than the newest one seen counts, whatever the dates say.
+        var seen = TaskCreated(CreatedAt);
+        seen.SetSeen("th1", new ThreadSeen(2, Id2));
+        var late = Utc("2026-11-23 09:00:00");
+        Assert.Equal((true, false), MailFetcher.Observe(seen, "th1", [Dated(Id1, Client, late), Dated(Id2, Client, late), Dated("19a00000000009ff", Client, late)], mail, newToTask: false));
+        Assert.Equal((true, true), MailFetcher.Observe(seen, "th1", [Dated(Id2, Client, late), Dated(Id3, Client, null)], mail, newToTask: false));
+    }
+
+    [Fact]
+    public async Task The_first_fetch_flags_a_known_thread_answered_after_the_task_was_made_once_but_never_a_task_made_in_that_fetch()
+    {
+        using var root = Root(out var prompts);
+        TaskFile(root, "QA00000842", "active", seen: false, extra: $$""", "createdAt": "{{CreatedAt}}", "waitingSince": "2026-11-21 09:00" """);
+        TaskFile(root, "QA00000843", "pending", seen: false, thread: "th3", extra: $$""", "createdAt": "{{CreatedAt}}" """);
+        var search = Search(("th1", "RE: QA00000842 case"), ("th3", "RE: QA00000843 case"), ("n1", "Something new"));
+        var later = DateTimeOffset.UtcNow.AddDays(1).ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture);  // after the new task is made
+        static JsonObject DatedMsg(string id, string from, string date, bool sent = false) => new() { ["id"] = id, ["from"] = from, ["sent"] = sent, ["date"] = date };
+        var replies = Replies(
+            Read("th1", DatedMsg(Id1, Client, Utc("2026-11-19 15:00:00")), DatedMsg(Id2, Me, Utc("2026-11-20 11:00:00"), sent: true), DatedMsg(Id3, Client, Utc("2026-11-24 08:30:00"))),
+            Read("th3", DatedMsg(Id1, Client, Utc("2026-11-19 15:00:00")), DatedMsg(Id2, Me, Utc("2026-11-24 08:30:00"), sent: true)),
+            Read("n1", DatedMsg("19a0000000000b01", Client, later)));
+
+        var result = await Fetch(root, prompts, new FakeRunner().Answer(search)
+            .Answer("""{ "threads": [ { "threadId": "n1", "category": "OTHER", "brand": "", "summary": "" } ] }""").Answer(replies));
+
+        Assert.Equal(
+        [
+            new MailLine("QA00000842", "replied", "RE: QA00000842 case"),
+            new MailLine("QA00000843", "known", "RE: QA00000843 case"),                // only the user wrote after it was made
+            new MailLine("M-n1", "created", "Something new"),
+        ], result.Lines);
+        var flagged = Load(root, "QA00000842");
+        Assert.Matches(Stamp, flagged.NewReplyAt);
+        Assert.Equal(("active", false, new ThreadSeen(3, Id3)), (flagged.Status, flagged.IsWaiting, flagged.SeenOf("th1")));
+        Assert.Equal((false, new ThreadSeen(2, Id2)), (Load(root, "QA00000843").HasNewReply, Load(root, "QA00000843").SeenOf("th3")));
+        var made = Load(root, "M-n1");
+        Assert.Equal((false, new ThreadSeen(1, "19a0000000000b01")), (made.HasNewReply, made.SeenOf("n1")));
+
+        // The next fetch has seen the thread: the same messages flag nothing, and the flag keeps its time.
+        var flaggedAt = flagged.NewReplyAt;
+        var again = await Fetch(root, prompts, new FakeRunner().Answer(search).Answer(replies));
+        Assert.Equal(["known", "known", "known"], again.Lines.Select(l => l.Action));
+        Assert.Equal(flaggedAt, Load(root, "QA00000842").NewReplyAt);
+        Assert.False(Load(root, "M-n1").HasNewReply);
     }
 
     [Fact]
