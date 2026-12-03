@@ -294,7 +294,9 @@
       "colTicket": "Ticket",
       "newReply": "New reply",
       "newReplyAt": "New reply, found {0}",
-      "gotIt": "Got it"
+      "gotIt": "Got it",
+      "searchPlaceholder": "Search subject, ticket, category, brand",
+      "noMatch": "No matching tasks"
     },
     "rail": {
       "refreshTip": "Reload tasks, day-end records and which sessions are running",

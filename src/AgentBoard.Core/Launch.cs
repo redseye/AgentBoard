@@ -403,6 +403,18 @@ public static class BoardRules
     /// <summary>The folder choices of a task to open a new session for: its cwd, then its candidates, without blanks or repeats.</summary>
     public static List<string> FolderChoices(PmTask task) =>
         new[] { task.Cwd }.Concat(task.CwdCandidates).Where(f => f.Length > 0).Distinct(StringComparer.Ordinal).ToList();
+
+    /// <summary>
+    /// The search box of a board page: every word of <paramref name="search"/> (split on white space) is part of the task's
+    /// title, mail subject, ticket, category or brand, ignoring case. No words: every task matches.
+    /// </summary>
+    public static bool Matches(PmTask task, string? search)
+    {
+        var words = (search ?? "").Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) return true;
+        string[] fields = [TitleOf(task) ?? "", task.Mail?.Subject ?? "", task.Ticket, task.Category, task.Brand];
+        return words.All(w => fields.Any(f => f.Contains(w, StringComparison.OrdinalIgnoreCase)));
+    }
 }
 
 /// <summary>Where the data root came from.</summary>

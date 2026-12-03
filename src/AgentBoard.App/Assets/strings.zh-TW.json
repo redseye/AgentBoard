@@ -279,7 +279,9 @@
       "colTicket": "單號",
       "newReply": "新回信",
       "newReplyAt": "新回信，{0} 收信時發現",
-      "gotIt": "知道了"
+      "gotIt": "知道了",
+      "searchPlaceholder": "搜尋主題、單號、類別、品牌",
+      "noMatch": "沒有符合的任務"
     },
     "rail": {
       "refreshTip": "重新讀取任務、收工紀錄與執行狀態",

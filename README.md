@@ -20,6 +20,8 @@ for each task where it stands and what the next step is.
   it stays on Active with a "Waiting" chip under its state. Like *To start*, the *Active*, *Done* and *Deleted* lists
   show the date of the task's mail (or the day the task was created, when it did not come from mail) in a "Date"
   column, and their detail panels show it as "Mail received …" (or "Added …").
+- **Searching a list.** The search box above the list on *To start*, *Active*, *Done* and *Deleted* shows only the tasks
+  whose subject, ticket, category or brand hold every word you type; each page keeps its own words until the app closes.
 - **A day-end record.** "Save day-end record" records the sessions that are open, and your own Claude Code writes, for each
   one, the topic, the progress and the next step. Each task on the board takes those over, and every record stays
   readable under *Day-end records*. When the summary fails, the list of sessions is still saved.

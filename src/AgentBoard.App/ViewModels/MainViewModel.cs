@@ -219,9 +219,9 @@ public sealed partial class MainViewModel : ObservableObject
 
     partial void OnSelectedRecordChanged(RecordRow? value) => OnPropertyChanged(nameof(HasRecordSelection));
 
-    public bool HasActive => ActiveRows.Count > 0;
-    public bool HasPending => PendingRows.Count > 0;
-    public bool HasDone => DoneRows.Count > 0;
+    public bool HasActive => _allActive.Count > 0;
+    public bool HasPending => _allPending.Count > 0;
+    public bool HasDone => _allDone.Count > 0;
     public bool HasActiveSelection => SelectedActive is not null;
     public bool HasPendingSelection => SelectedPending is not null;
     public bool HasDoneSelection => SelectedDone is not null;
@@ -524,20 +524,26 @@ public sealed partial class MainViewModel : ObservableObject
         var selDeleted = SelectedDeleted?.Id;
 
         ActiveRows.Clear();
+        _allActive.Clear();
         foreach (var t in BoardRules.Active(all))
         {
             var row = new ActiveRow(t, ToolName(t.Session?.Tool ?? ToolIds.Claude), _s, UpdateButtons, MissionFolders.FolderOf(_svc.Root, t));
             row.SetState(BoardRules.StateOf(t, _running, _svc.Providers), _s);
             if (row.CanTick && ticked.Contains(row.Id)) row.IsChecked = true;
-            ActiveRows.Add(row);
+            _allActive.Add(row);
         }
         PendingRows.Clear();
+        _allPending.Clear();
         foreach (var t in BoardRules.Pending(all))
-            PendingRows.Add(new PendingRow(t, _s, MissionFolders.FolderOf(_svc.Root, t), UpdateButtons) { IsChecked = tickedPending.Contains(t.Id) });
+            _allPending.Add(new PendingRow(t, _s, MissionFolders.FolderOf(_svc.Root, t), UpdateButtons) { IsChecked = tickedPending.Contains(t.Id) });
         DoneRows.Clear();
-        foreach (var t in BoardRules.Done(all)) DoneRows.Add(new DoneRow(t, _s, MissionFolders.FolderOf(_svc.Root, t)));
+        _allDone.Clear();
+        foreach (var t in BoardRules.Done(all)) _allDone.Add(new DoneRow(t, _s, MissionFolders.FolderOf(_svc.Root, t)));
         DeletedRows.Clear();
-        foreach (var t in BoardRules.Deleted(all)) DeletedRows.Add(new DoneRow(t, _s, MissionFolders.FolderOf(_svc.Root, t)));
+        _allDeleted.Clear();
+        foreach (var t in BoardRules.Deleted(all)) _allDeleted.Add(new DoneRow(t, _s, MissionFolders.FolderOf(_svc.Root, t)));
+        // Each list shows what its page's search matches (a row it hides is unticked), so a reload never shows more.
+        ShowMatches();
 
         SelectedActive = ActiveRows.FirstOrDefault(r => r.Id == selActive);
         SelectedPending = PendingRows.FirstOrDefault(r => r.Id == selPending);
@@ -573,7 +579,7 @@ public sealed partial class MainViewModel : ObservableObject
     string WarningText(IEnumerable<(string Tool, string Warning)> warnings) =>
         string.Join(_s.Get("listSeparator"), warnings.Select(w => _s.Format("toolWarning", ToolName(w.Tool), _s.Reason(w.Warning))));
 
-    /// <summary>Selects a row by task id on one of the lists (on the records page: a record by file name, with or without .json); false when there is none.</summary>
+    /// <summary>Selects a row by task id on one of the lists (on the records page: a record by file name, with or without .json); false when there is none (or the page's search hides it).</summary>
     public bool SelectById(string tab, string id)
     {
         switch (tab)
@@ -611,7 +617,7 @@ public sealed partial class MainViewModel : ObservableObject
             _running = running;
             if (changed)
             {
-                foreach (var row in ActiveRows) row.SetState(BoardRules.StateOf(row.Task, _running, _svc.Providers), _s);
+                foreach (var row in _allActive) row.SetState(BoardRules.StateOf(row.Task, _running, _svc.Providers), _s);
                 UpdateCounts();
                 UpdateButtons();
             }
@@ -662,11 +668,12 @@ public sealed partial class MainViewModel : ObservableObject
     /// <summary>Navigation badges, page subtitles and the empty states.</summary>
     void UpdateCounts()
     {
-        ActiveCount = ActiveRows.Count;
-        PendingCount = PendingRows.Count;
-        DoneCount = DoneRows.Count;
-        DeletedCount = DeletedRows.Count;
-        ActiveSubtitle = _s.Count("activeSubtitle", ActiveCount, ActiveRows.Count(r => r.State == RunState.Running));
+        // Every task of the page, whatever its search hides.
+        ActiveCount = _allActive.Count;
+        PendingCount = _allPending.Count;
+        DoneCount = _allDone.Count;
+        DeletedCount = _allDeleted.Count;
+        ActiveSubtitle = _s.Count("activeSubtitle", ActiveCount, _allActive.Count(r => r.State == RunState.Running));
         PendingSubtitle = _s.Count("pendingSubtitle", PendingCount);
         DoneSubtitle = _s.Count("doneSubtitle", DoneCount);
         DeletedSubtitle = _s.Count("deletedSubtitle", DeletedCount);
@@ -1084,7 +1091,7 @@ public sealed partial class MainViewModel : ObservableObject
             var text = _s.Count("missionCreated", outcome.Saved, title, outcome.Mission);
             if (outcome.NotSaved > 0) text += _s.Count("missionNotSaved", outcome.NotSaved);
             // A running session was started without --add-dir for this folder: it can read it only when told where it is.
-            if (ActiveRows.FirstOrDefault(r => r.Id == task.Id) is { State: RunState.Running })
+            if (_allActive.FirstOrDefault(r => r.Id == task.Id) is { State: RunState.Running })
                 text += _s.Format("missionRunningSession", Path.Combine(_svc.Root, outcome.Mission));
             return (text, false);
         });

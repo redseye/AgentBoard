@@ -19,7 +19,7 @@ public sealed partial class MainViewModel
     [ObservableProperty] private string _deletedSubtitle = "";
     [ObservableProperty] private bool _canRestoreDeleted;
 
-    public bool HasDeleted => DeletedRows.Count > 0;
+    public bool HasDeleted => _allDeleted.Count > 0;
     public bool HasDeletedSelection => SelectedDeleted is not null;
 
     partial void OnSelectedDeletedChanged(DoneRow? value)

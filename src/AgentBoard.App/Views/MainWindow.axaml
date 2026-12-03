@@ -157,6 +157,7 @@
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto"/>
               <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
               <RowDefinition Height="*" MinHeight="150"/>
               <RowDefinition Height="10"/>
               <RowDefinition Height="0.8*" MinHeight="150"/>
@@ -204,7 +205,11 @@
                          VerticalAlignment="Center" MaxWidth="420" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
             </DockPanel>
 
-            <Border Grid.Row="2" Classes="card" MinHeight="120" ClipToBounds="True">
+            <!-- The search box: the list shows only the tasks whose title, subject, ticket, category or brand hold every word typed. -->
+            <TextBox Grid.Row="2" Classes="clearButton" Text="{Binding ActiveSearch}" PlaceholderText="{l:Tr ui.common.searchPlaceholder}"
+                     Width="360" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+
+            <Border Grid.Row="3" Classes="card" MinHeight="120" ClipToBounds="True">
               <Panel>
                 <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasActive}">
                   <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
@@ -278,12 +283,14 @@
                   <TextBlock Classes="caption" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460"
                              Text="{l:Tr ui.active.emptyText}"/>
                 </StackPanel>
+                <TextBlock IsVisible="{Binding ActiveNoMatch}" Text="{l:Tr ui.common.noMatch}" FontSize="15" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24"/>
               </Panel>
             </Border>
 
-            <GridSplitter Grid.Row="3" Classes="rows" ResizeDirection="Rows" HorizontalAlignment="Stretch"/>
+            <GridSplitter Grid.Row="4" Classes="rows" ResizeDirection="Rows" HorizontalAlignment="Stretch"/>
 
-            <Border Grid.Row="4" Classes="card">
+            <Border Grid.Row="5" Classes="card">
               <DockPanel>
                 <!-- The dry-run command shows whether or not a row is selected. -->
                 <StackPanel DockPanel.Dock="Top" IsVisible="{Binding ShowActiveCommand}" Margin="16,12,16,0">
@@ -370,6 +377,7 @@
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto"/>
               <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
               <RowDefinition Height="*" MinHeight="150"/>
               <RowDefinition Height="10"/>
               <RowDefinition Height="0.9*" MinHeight="200"/>
@@ -424,7 +432,11 @@
                          VerticalAlignment="Center" MaxWidth="420" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" ToolTip.Tip="{Binding ShellMissingText}"/>
             </DockPanel>
 
-            <Border Grid.Row="2" Classes="card" MinHeight="120" ClipToBounds="True">
+            <!-- The search box: the list shows only the tasks whose title, subject, ticket, category or brand hold every word typed. -->
+            <TextBox Grid.Row="2" Classes="clearButton" Text="{Binding PendingSearch}" PlaceholderText="{l:Tr ui.common.searchPlaceholder}"
+                     Width="360" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+
+            <Border Grid.Row="3" Classes="card" MinHeight="120" ClipToBounds="True">
               <Panel>
                 <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasPending}">
                   <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
@@ -470,12 +482,14 @@
                   <TextBlock Classes="caption" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460"
                              Text="{Binding PendingEmptyText}"/>
                 </StackPanel>
+                <TextBlock IsVisible="{Binding PendingNoMatch}" Text="{l:Tr ui.common.noMatch}" FontSize="15" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24"/>
               </Panel>
             </Border>
 
-            <GridSplitter Grid.Row="3" Classes="rows" ResizeDirection="Rows" HorizontalAlignment="Stretch"/>
+            <GridSplitter Grid.Row="4" Classes="rows" ResizeDirection="Rows" HorizontalAlignment="Stretch"/>
 
-            <Border Grid.Row="4" Classes="card">
+            <Border Grid.Row="5" Classes="card">
               <DockPanel>
                 <!-- The selected task's folder and tool, saved to it (the same control as on Active) -->
                 <Border DockPanel.Dock="Bottom" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0" Padding="16,10">
@@ -540,6 +554,7 @@
           <Grid IsVisible="{Binding IsDonePage}" Margin="{DynamicResource PagePadding}">
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
               <RowDefinition Height="*" MinHeight="150"/>
               <RowDefinition Height="10"/>
               <RowDefinition Height="0.6*" MinHeight="150"/>
@@ -557,7 +572,11 @@
                 </StackPanel>
               </Button>
             </Grid>
-            <Border Grid.Row="1" Classes="card" MinHeight="120" ClipToBounds="True">
+            <!-- The search box: the list shows only the tasks whose title, subject, ticket, category or brand hold every word typed. -->
+            <TextBox Grid.Row="1" Classes="clearButton" Text="{Binding DoneSearch}" PlaceholderText="{l:Tr ui.common.searchPlaceholder}"
+                     Width="360" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+
+            <Border Grid.Row="2" Classes="card" MinHeight="120" ClipToBounds="True">
               <Panel>
                 <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasDone}">
                   <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
@@ -597,14 +616,16 @@
                   <TextBlock Classes="caption" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460"
                              Text="{l:Tr ui.done.emptyText}"/>
                 </StackPanel>
+                <TextBlock IsVisible="{Binding DoneNoMatch}" Text="{l:Tr ui.common.noMatch}" FontSize="15" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24"/>
               </Panel>
             </Border>
 
-            <GridSplitter Grid.Row="2" Classes="rows" ResizeDirection="Rows" HorizontalAlignment="Stretch"/>
+            <GridSplitter Grid.Row="3" Classes="rows" ResizeDirection="Rows" HorizontalAlignment="Stretch"/>
 
             <!-- The selected task: what it was, where, when it was done, its Mission folder (the same box as the other pages),
                  and its progress and next step (editable as on Active) -->
-            <Border Grid.Row="3" Classes="card">
+            <Border Grid.Row="4" Classes="card">
               <Panel>
                 <TextBlock IsVisible="{Binding !HasDoneSelection}" Classes="caption" Text="{l:Tr ui.done.detailHint}"
                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
@@ -651,6 +672,7 @@
           <Grid IsVisible="{Binding IsDeletedPage}" Margin="{DynamicResource PagePadding}">
             <Grid.RowDefinitions>
               <RowDefinition Height="Auto"/>
+              <RowDefinition Height="Auto"/>
               <RowDefinition Height="*" MinHeight="150"/>
               <RowDefinition Height="10"/>
               <RowDefinition Height="0.6*" MinHeight="150"/>
@@ -668,7 +690,11 @@
                 </StackPanel>
               </Button>
             </Grid>
-            <Border Grid.Row="1" Classes="card" MinHeight="120" ClipToBounds="True">
+            <!-- The search box: the list shows only the tasks whose title, subject, ticket, category or brand hold every word typed. -->
+            <TextBox Grid.Row="1" Classes="clearButton" Text="{Binding DeletedSearch}" PlaceholderText="{l:Tr ui.common.searchPlaceholder}"
+                     Width="360" HorizontalAlignment="Left" Margin="0,0,0,10"/>
+
+            <Border Grid.Row="2" Classes="card" MinHeight="120" ClipToBounds="True">
               <Panel>
                 <Grid RowDefinitions="Auto,*" IsVisible="{Binding HasDeleted}">
                   <Border BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1" Padding="14,8">
@@ -704,12 +730,14 @@
                   <TextBlock Classes="caption" TextAlignment="Center" TextWrapping="Wrap" MaxWidth="460"
                              Text="{l:Tr ui.deleted.emptyText}"/>
                 </StackPanel>
+                <TextBlock IsVisible="{Binding DeletedNoMatch}" Text="{l:Tr ui.common.noMatch}" FontSize="15" FontWeight="SemiBold"
+                           HorizontalAlignment="Center" VerticalAlignment="Center" Margin="24"/>
               </Panel>
             </Border>
 
-            <GridSplitter Grid.Row="2" Classes="rows" ResizeDirection="Rows" HorizontalAlignment="Stretch"/>
+            <GridSplitter Grid.Row="3" Classes="rows" ResizeDirection="Rows" HorizontalAlignment="Stretch"/>
 
-            <Border Grid.Row="3" Classes="card">
+            <Border Grid.Row="4" Classes="card">
               <Panel>
                 <TextBlock IsVisible="{Binding !HasDeletedSelection}" Classes="caption" Text="{l:Tr ui.deleted.detailHint}"
                            HorizontalAlignment="Center" VerticalAlignment="Center"/>
