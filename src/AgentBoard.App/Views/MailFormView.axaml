@@ -6,7 +6,7 @@
              x:Class="AgentBoard.App.Views.MailFormView"
              x:DataType="vm:MailFormViewModel">
   <!-- Mail: the switch (the user's intent), the connector check (readiness) and what is searched; the setup wizard's step
-       and Settings > Mail. The sender and the connector name show only where ShowAdvanced is set. -->
+       and Settings > Mail. The sender, the own senders and the connector name show only where ShowAdvanced is set. -->
   <StackPanel Spacing="12">
     <Border Classes="card" Padding="{DynamicResource CardPadding}">
       <StackPanel Spacing="10">
@@ -48,7 +48,7 @@
     </Border>
     <!-- What is searched -->
     <Border Classes="card" Padding="{DynamicResource CardPadding}">
-      <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto">
+      <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
         <Grid.ColumnDefinitions>
           <ColumnDefinition Width="Auto" MinWidth="110"/>
           <ColumnDefinition Width="*"/>
@@ -66,7 +66,12 @@
           <TextBox Text="{Binding Sender}" PlaceholderText="{l:Tr ui.settings.mail.senderPlaceholder}"/>
           <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr ui.settings.mail.senderHint}"/>
         </StackPanel>
-        <Expander Grid.Row="3" Grid.ColumnSpan="2" Header="{l:Tr ui.settings.mail.advanced}" HorizontalAlignment="Stretch" IsVisible="{Binding ShowAdvanced}"
+        <TextBlock Grid.Row="3" Classes="caption" Text="{l:Tr ui.settings.mail.ownSenders}" Margin="0,8,12,0" VerticalAlignment="Top" IsVisible="{Binding ShowAdvanced}"/>
+        <StackPanel Grid.Row="3" Grid.Column="1" Spacing="3" Margin="0,0,0,12" IsVisible="{Binding ShowAdvanced}" IsEnabled="{Binding Enabled}">
+          <TextBox Text="{Binding OwnSenders}" PlaceholderText="{l:Tr ui.settings.mail.ownSendersPlaceholder}"/>
+          <TextBlock Classes="caption" TextWrapping="Wrap" Text="{l:Tr ui.settings.mail.ownSendersHint}"/>
+        </StackPanel>
+        <Expander Grid.Row="4" Grid.ColumnSpan="2" Header="{l:Tr ui.settings.mail.advanced}" HorizontalAlignment="Stretch" IsVisible="{Binding ShowAdvanced}"
                   Margin="0,0,0,8">
           <Grid ColumnDefinitions="118,*">
             <TextBlock Classes="caption" Text="{l:Tr ui.settings.mail.server}" Margin="0,8,12,0" VerticalAlignment="Top"/>
@@ -76,7 +81,7 @@
             </StackPanel>
           </Grid>
         </Expander>
-        <TextBlock Grid.Row="4" Grid.ColumnSpan="2" Classes="error" TextWrapping="Wrap" Text="{Binding Error}" IsVisible="{Binding HasError}"/>
+        <TextBlock Grid.Row="5" Grid.ColumnSpan="2" Classes="error" TextWrapping="Wrap" Text="{Binding Error}" IsVisible="{Binding HasError}"/>
       </Grid>
     </Border>
   </StackPanel>

@@ -27,6 +27,27 @@ public sealed class MailSettings
     /// <summary>Who the mail comes from as the prompts name it (a domain or an address); empty: the prompts quote the query.</summary>
     public string Sender { get; set; } = "";
 
+    /// <summary>
+    /// "ownSenders": the user's own addresses (a@example.com) and domains (example.com, also its subdomains), whose new mail in
+    /// a task's thread is not a reply to flag; empty: every sender counts. Replaced as a whole, never changed in place.
+    /// </summary>
+    public IReadOnlyList<string> OwnSenders { get; set; } = [];
+
+    /// <summary>Whether an address is one of <see cref="OwnSenders"/> (ignoring case): an address entry exactly, a domain entry that domain or a subdomain of it.</summary>
+    public bool IsOwnSender(string address)
+    {
+        var a = address.Trim();
+        var at = a.LastIndexOf('@');
+        var domain = at >= 0 ? a[(at + 1)..] : "";
+        return OwnSenders.Any(e => e.Contains('@')
+            ? string.Equals(e, a, StringComparison.OrdinalIgnoreCase)
+            : domain.Length > 0 && (string.Equals(domain, e, StringComparison.OrdinalIgnoreCase) || domain.EndsWith("." + e, StringComparison.OrdinalIgnoreCase)));
+    }
+
+    /// <summary>The own-sender entries of a text (separated by commas, semicolons or white space; "@example.com" is the domain), without repeats.</summary>
+    public static List<string> SplitSenders(string? text) =>
+        Regex.Split(text ?? "", @"[,;\s]+").Select(e => e.TrimStart('@')).Where(e => e.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+
     public bool IsConfigured => Query.Trim().Length > 0;
 
     /// <summary>"enabled": the user's switch; null when the file does not say (then <see cref="IsEnabled"/> follows the query).</summary>
@@ -44,6 +65,7 @@ public sealed class MailSettings
         if (node is not JsonObject o) return m;
         m.Query = PmJson.OneLine(PmJson.Str(o["query"])).Trim();
         m.Sender = PmJson.OneLine(PmJson.Str(o["sender"])).Trim();
+        m.OwnSenders = SplitSenders(string.Join(",", PmJson.Strings(o["ownSenders"])));
         if (PmJson.Str(o["server"]).Trim() is { Length: > 0 } server) m.Server = server;
         if (o["days"] is JsonValue d && d.TryGetValue(out int days) && days is >= 1 and <= MaxDays) m.Days = days;
         if (o["enabled"] is JsonValue e && e.TryGetValue(out bool enabled)) m.Enabled = enabled;

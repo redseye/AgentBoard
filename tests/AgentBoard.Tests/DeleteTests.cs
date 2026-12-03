@@ -95,12 +95,11 @@ public class DeleteTests
         TestRules.Write(root);
         var prompts = new PromptFiles(root.Dir("Prompts"));
         root.File(@"Prompts\mail-prompt.md", "P");
-        var deletedFile = root.File(@"tasks\QA00000951.json", """
+        root.File(@"tasks\QA00000951.json", """
             { "id": "QA00000951", "status": "deleted", "deletedFrom": "pending", "deletedAt": "2026-11-21 09:00", "ticket": "QA00000951", "title": "Not mine",
               "mail": { "threadId": "del1", "subject": "QA00000951 not mine" }, "sameThreads": ["fw9"] }
             """);
         root.File(@"tasks\QA00000952.json", """{ "id": "QA00000952", "status": "pending", "ticket": "QA00000952", "title": "Mine", "mail": { "threadId": "own1" } }""");
-        var deletedBytes = File.ReadAllBytes(deletedFile);
         var runner = new FakeRunner()
             .Answer("""
                 { "threads": [
@@ -125,7 +124,10 @@ public class DeleteTests
         // The classifier was shown the open task, not the deleted one.
         Assert.Contains("\"id\": \"QA00000952\"", runner.Requests[1].Stdin);
         Assert.DoesNotContain("QA00000951", runner.Requests[1].Stdin);
-        Assert.Equal(deletedBytes, File.ReadAllBytes(deletedFile));
+        // The thread attached by ticket is listed with the deleted task (a later fetch knows it); nothing else changes and it is never flagged.
+        var deleted = new TaskStore(root.Path).Load("QA00000951")!;
+        Assert.Equal(("deleted", "pending", "2026-11-21 09:00", "del1", false), (deleted.Status, deleted.DeletedFrom, deleted.DeletedAt, deleted.Mail!.ThreadId, deleted.HasNewReply));
+        Assert.Equal(["fw9", "re9"], deleted.SameThreads);
         Assert.Equal(["M-new9", "QA00000951", "QA00000952"], new TaskStore(root.Path).LoadAll().Select(t => t.Id).Order(StringComparer.Ordinal));
     }
 

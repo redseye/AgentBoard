@@ -145,15 +145,17 @@ public sealed class RepoConfig(JsonObject? json)
     }
 }
 
-/// <summary>One MAIL line of a mail fetch: task id, created|attached|known, title or subject.</summary>
+/// <summary>One MAIL line of a mail fetch: task id, created|attached|known|replied (a known thread with a new reply), title or subject.</summary>
 public sealed record MailLine(string TaskId, string Action, string Text);
 
 /// <summary>
 /// Mail fetch: turns the mails of the last days that match the configured query (settings.json "mail") into pending
-/// tasks. Two headless Claude calls (sonnet, Gmail search/read tools only, nothing persisted): "search" lists the threads;
-/// "classify" reads only the new ones and may name, per thread, the open task or other new thread it is the same case as.
-/// Which threads are known, which attach to an existing task by ticket, whether a same-case answer holds, and which
-/// folders fit is decided here. Without a query nothing is called at all.
+/// tasks. Headless Claude calls (sonnet, Gmail search/read tools only, nothing persisted): "search" lists the threads;
+/// "classify" reads only the new ones and may name, per thread, the open task or other new thread it is the same case as;
+/// "replies" reads the message list (metadata only) of every thread whose task is not deleted, a few threads per call.
+/// Which threads are known, which attach to an existing task by ticket, whether a same-case answer holds, which folders
+/// fit, and whether a thread has a new reply from someone else (<see cref="Observe"/>) is decided here. Without a query
+/// nothing is called at all.
 /// </summary>
 public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunner? missionRunner = null)
 {
@@ -167,11 +169,19 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
         + PmJson.Array(CategoriesOf(config)).ToJsonString()
         + "},\"brand\":{\"type\":\"string\"},\"summary\":{\"type\":\"string\"},\"sameAs\":{\"type\":\"string\"}},\"required\":[\"threadId\",\"category\",\"brand\",\"summary\"]}}},\"required\":[\"threads\"]}";
 
+    /// <summary>The replies answer schema: per thread, every message with its id, its sender and whether the user sent it.</summary>
+    public const string RepliesSchema = "{\"type\":\"object\",\"properties\":{\"threads\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"threadId\":{\"type\":\"string\"},\"messages\":{\"type\":\"array\",\"items\":{\"type\":\"object\",\"properties\":{\"id\":{\"type\":\"string\"},\"from\":{\"type\":\"string\"},\"sent\":{\"type\":\"boolean\"}},\"required\":[\"id\",\"from\",\"sent\"]}}},\"required\":[\"threadId\",\"messages\"]}}},\"required\":[\"threads\"]}";
+
     public const string StepSearch = "search";
     public const string StepClassify = "classify";
+    public const string StepReplies = "replies";
+
+    /// <summary>At most this many threads are read by one replies call.</summary>
+    public const int RepliesChunk = 10;
 
     public static string SearchAllowedTools(GmailTools tools) => tools.Search;
     public static string ClassifyAllowedTools(GmailTools tools) => tools.Read + "," + tools.Search;
+    public static string RepliesAllowedTools(GmailTools tools) => tools.Read;
 
     /// <summary>The search step: the configured query plus the date part; "sent from" names the configured sender when there is one.</summary>
     public static string SearchPrompt(MailSettings mail, GmailTools tools) =>
@@ -187,7 +197,30 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
         Return an empty list when nothing matches. Output JSON only: {"threads":[{"threadId":"...","date":"...","from":"...","subject":"..."}]}
         """.ReplaceLineEndings("\n");
 
+    /// <summary>
+    /// The replies step for some threads: each read with metadata only (no bodies), every message listed with its sender and
+    /// whether it carries the SENT label (the user's own mail).
+    /// </summary>
+    public static string RepliesPrompt(IEnumerable<string> threadIds, GmailTools tools) =>
+        $$"""
+        Use the tool {{tools.Read}} to read each Gmail thread listed below, one call per thread, with messageFormat METADATA_ONLY.
+        Do not read message bodies and do not use any other tool. Do not skip any listed thread.
+        For every listed thread return:
+        - threadId: the thread id exactly as listed
+        - messages: every message of the thread, none skipped or merged, each with id (the message id exactly as the tool returned it), from (the sender's email address only, no display name) and sent (true when the message's labelIds contain SENT, otherwise false)
+        Output JSON only: {"threads":[{"threadId":"...","messages":[{"id":"...","from":"...","sent":false}]}]}
+        Threads:
+        {{string.Join("\n", threadIds)}}
+        """.ReplaceLineEndings("\n");
+
     public sealed record Thread(string ThreadId, string Date, string From, string Subject);
+
+    /// <summary>A message of a thread as the replies step read it: its id, the sender's address, and whether the user sent it (the SENT label).</summary>
+    public sealed record MessageMeta(string Id, string From, bool Sent);
+
+    /// <summary>A Gmail message id as a number (16 hex digits whose high bits are the time, so a later message has a larger id), or null.</summary>
+    public static ulong? MessageIdValue(string? id) =>
+        ulong.TryParse(id, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var value) ? value : null;
 
     public const string StepMission = "mission";
 
@@ -196,7 +229,8 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
 
     public sealed record Result(
         bool SearchFailed, string? FailReason, int Found, string? ClassifyFailure, IReadOnlyList<MailLine> Lines, int Created,
-        int MissionsCreated = 0, IReadOnlyList<MissionFailure>? MissionFailures = null, string? NotRun = null, bool TicketTimeout = false);
+        int MissionsCreated = 0, IReadOnlyList<MissionFailure>? MissionFailures = null, string? NotRun = null, bool TicketTimeout = false,
+        string? RepliesFailure = null);
 
     // Why a fetch did not run at all (Result.NotRun).
     public const string NotSetUp = "mail-not-set-up";
@@ -233,14 +267,18 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
         var open = tasks.Where(t => PmStatus.Is(t, PmStatus.Pending) || PmStatus.Is(t, PmStatus.Active)).ToList();
         var results = new List<(Thread Thread, string Action, PmTask Task)>();
         var created = new List<PmTask>();
+        // The tasks from before this run that this fetch changes: each is written once, after the replies step.
+        var touched = new HashSet<PmTask>();
         foreach (var thread in threads)
         {
             var (action, task) = Decide(thread, tasks, tickets);
-            if (action == "attached" && task!.Mail is null)
+            if (action == "attached")
             {
-                // Only the mail is filled in; status, title and session stay as they are.
-                task.Mail = NewMailInfo(thread);
-                store.Save(task);
+                // Only the mail is filled in, or the thread is listed with the task's other threads (a later fetch knows
+                // it); status, title and session stay as they are.
+                if (task!.Mail is null) task.Mail = NewMailInfo(thread);
+                else task.SameThreads = [.. task.SameThreads, thread.ThreadId];
+                if (!created.Contains(task)) touched.Add(task);
             }
             else if (action == "new")
             {
@@ -288,25 +326,60 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
                 classifyFailure = PmJson.ShortReason(ex);
             }
 
-            // A thread of the same case as another task gets no task of its own: that task remembers the thread (a later
-            // fetch counts it as known), takes its ticket when it has none, and the thread is reported as attached to it.
+            // A thread of the same case as another task gets no task of its own: that task remembers the thread (and any
+            // attached to it by ticket in this run; a later fetch counts them as known), takes its ticket when it has none,
+            // and the threads are reported as attached to it.
             foreach (var (duplicate, target) in SameCases(created, open, classified))
             {
                 created.Remove(duplicate);
-                target.SameThreads = [.. target.SameThreads, duplicate.Mail!.ThreadId];
+                target.SameThreads = [.. target.SameThreads, duplicate.Mail!.ThreadId, .. duplicate.SameThreads];
                 if (target.Ticket.Length == 0 && duplicate.Ticket.Length > 0) target.Ticket = duplicate.Ticket;
                 for (var i = 0; i < results.Count; i++)
                     if (results[i].Task == duplicate) results[i] = (results[i].Thread, "attached", target);
-                if (open.Contains(target)) store.Save(target);
+                if (open.Contains(target)) touched.Add(target);
             }
 
             var config = rules.Config;
             foreach (var task in created)
-            {
                 if (classified.TryGetValue(task.Mail!.ThreadId, out var c)) ApplyClassification(task, c, config);
-                store.Save(task);
-            }
         }
+
+        // Replies: the message list of every thread whose task can be flagged (not of a deleted task's), new tasks included,
+        // so that each thread has its baseline now. A chunk that fails changes nothing for its threads this time.
+        var read = new Dictionary<string, List<MessageMeta>>(StringComparer.OrdinalIgnoreCase);
+        string? repliesFailure = null;
+        var wanted = results.Where(r => CanFlag(r.Task)).Select(r => r.Thread.ThreadId).ToList();
+        if (wanted.Count > 0) progress?.Report(new Progress(StepReplies, null));
+        foreach (var chunk in wanted.Chunk(RepliesChunk))
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                var answer = await Ask(new HeadlessRequest(executable, HeadlessArgs.Mail(RepliesAllowedTools(tools), RepliesSchema, tools), workDir,
+                    RepliesPrompt(chunk, tools), timeoutSeconds),
+                    cancellationToken).ConfigureAwait(false);
+                var messages = ReadReplies(answer);
+                if (chunk.FirstOrDefault(id => !messages.ContainsKey(id)) is { } missing) throw new HeadlessException("the answer missed thread " + missing);
+                foreach (var id in chunk) read[id] = messages[id];
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+            catch (Exception ex) { repliesFailure ??= PmJson.ShortReason(ex); }
+        }
+        // A thread that joins a task from before this run (by ticket or as the same case) is new to it; any other thread
+        // without a baseline is only remembered. A task made in this run is never flagged.
+        for (var i = 0; i < results.Count; i++)
+        {
+            var (thread, action, task) = results[i];
+            if (!read.TryGetValue(thread.ThreadId, out var messages)) continue;
+            var isNew = created.Contains(task);
+            var (changed, replied) = Observe(task, thread.ThreadId, messages, rules.Mail, newToTask: action == "attached" && !isNew);
+            replied = replied && FlagNewReply(task);
+            if ((changed || replied) && !isNew) touched.Add(task);
+            if (replied && action == "known") results[i] = (thread, "replied", task);
+        }
+
+        foreach (var task in created) store.Save(task);
+        foreach (var task in touched) store.SaveKeepingDoneTime(task);
 
         var lines = results.Select(r => new MailLine(r.Task.Id, r.Action, Regex.Replace(r.Action == "created" ? r.Task.Title : r.Thread.Subject, @"\s+", " "))).ToList();
 
@@ -328,7 +401,8 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
                 else if (outcome.Failure is not null and not MissionBuilder.AlreadyHas) failures.Add(new MissionFailure(task.Id, outcome.Failure));
             }
         }
-        return new Result(false, null, threads.Count, classifyFailure, lines, created.Count, missions, failures, TicketTimeout: tickets.TimedOut);
+        return new Result(false, null, threads.Count, classifyFailure, lines, created.Count, missions, failures, TicketTimeout: tickets.TimedOut,
+            RepliesFailure: repliesFailure);
     }
 
     async Task<JsonObject> Ask(HeadlessRequest request, CancellationToken cancellationToken)
@@ -369,6 +443,61 @@ public sealed class MailFetcher(IHeadlessRunner runner, IHeadlessTranscriptRunne
             if (attached is not null) return ("attached", attached);
         }
         return ("new", null);
+    }
+
+    /// <summary>
+    /// The replies answer by thread id: each thread's messages with a Gmail hex id, trimmed ("sent" only when true); a thread
+    /// listed twice keeps its first entry.
+    /// </summary>
+    public static Dictionary<string, List<MessageMeta>> ReadReplies(JsonObject answer)
+    {
+        var threads = new Dictionary<string, List<MessageMeta>>(StringComparer.OrdinalIgnoreCase);
+        foreach (var t in PmJson.Items(answer["threads"]).OfType<JsonObject>())
+        {
+            var tid = PmJson.Str(t["threadId"]).Trim();
+            if (tid.Length == 0 || threads.ContainsKey(tid)) continue;
+            threads[tid] = PmJson.Items(t["messages"]).OfType<JsonObject>()
+                .Select(m => new MessageMeta(PmJson.Str(m["id"]).Trim(), PmJson.Str(m["from"]).Trim(),
+                    string.Equals(PmJson.Str(m["sent"]), "true", StringComparison.OrdinalIgnoreCase)))
+                .Where(m => MessageIdValue(m.Id) is not null).ToList();
+        }
+        return threads;
+    }
+
+    /// <summary>
+    /// Compares the messages the replies step read of a thread with what the task last saw of it (<see cref="PmTask.SeenOf"/>),
+    /// remembers the new state (the number of messages read; the newest id seen so far) and says whether the task changed and
+    /// whether there is a reply. A message is a reply when the user did not send it and its sender is not one of the user's
+    /// own. A thread the task has not seen is only remembered, unless it joins the task now (<paramref name="newToTask"/>):
+    /// then any reply among its messages counts. A seen thread has a reply when a message newer than the newest one seen is
+    /// a reply. A thread without messages is left alone.
+    /// </summary>
+    public static (bool Changed, bool Replied) Observe(PmTask task, string threadId, IReadOnlyList<MessageMeta> messages, MailSettings mail, bool newToTask)
+    {
+        if (messages.Count == 0) return (false, false);
+        bool IsReply(MessageMeta m) => !m.Sent && !mail.IsOwnSender(m.From);
+        var seen = task.SeenOf(threadId);
+        var replied = seen is null
+            ? newToTask && messages.Any(IsReply)
+            : MessageIdValue(seen.NewestId) is ulong last && messages.Any(m => MessageIdValue(m.Id) > last && IsReply(m));
+        var newest = messages.Select(m => m.Id).Prepend(seen?.NewestId ?? "").MaxBy(MessageIdValue) ?? "";
+        var now = new ThreadSeen(messages.Count, newest);
+        if (now == seen) return (false, replied);
+        task.SetSeen(threadId, now);
+        return (true, replied);
+    }
+
+    /// <summary>A task a new reply can be flagged on: to start, active or done (never a deleted one).</summary>
+    public static bool CanFlag(PmTask task) =>
+        PmStatus.Is(task, PmStatus.Pending) || PmStatus.Is(task, PmStatus.Active) || PmStatus.Is(task, PmStatus.Done);
+
+    /// <summary>Flags a new reply ("newReplyAt", now; the task no longer waits, and its status stays). True when the task <see cref="CanFlag"/>.</summary>
+    public static bool FlagNewReply(PmTask task)
+    {
+        if (!CanFlag(task)) return false;
+        task.NewReplyAt = PmTime.Now();
+        task.WaitingSince = "";
+        return true;
     }
 
     public static MailInfo NewMailInfo(Thread thread) => MailInfo.Create(thread.ThreadId, thread.Subject, thread.From, thread.Date);

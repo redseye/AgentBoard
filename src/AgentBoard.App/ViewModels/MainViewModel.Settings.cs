@@ -51,7 +51,7 @@ public sealed partial class MainViewModel
 
     // ------------------------------------------------------------------ the shared parts (the setup wizard uses the same view models and controls)
 
-    /// <summary>Mail: the switch, the search, days, sender, connector name and the connector check.</summary>
+    /// <summary>Mail: the switch, the search, days, sender, own senders, connector name and the connector check.</summary>
     public MailFormViewModel Mail { get; }
 
     /// <summary>The ticket pattern, its example and the test box.</summary>
@@ -79,7 +79,7 @@ public sealed partial class MainViewModel
     string FormSnapshot() => string.Join("\u0001", new[]
     {
         AutoStartBrief.ToString(), DefaultTool?.Id ?? "", SelectedLanguage?.Value ?? "", Terminal.Shell,
-        Mail.Enabled.ToString(), Mail.Query, Mail.Days?.ToString(CultureInfo.InvariantCulture) ?? "", Mail.Sender, Mail.Server, Ticket.Pattern, Ticket.Example,
+        Mail.Enabled.ToString(), Mail.Query, Mail.Days?.ToString(CultureInfo.InvariantCulture) ?? "", Mail.Sender, Mail.OwnSenders, Mail.Server, Ticket.Pattern, Ticket.Example,
         string.Join("|", ToolRows.Select(r => $"{r.Id}:{r.Enabled}:{r.Executable}:{r.ExtraArguments}")),
         Categories.Json,
     });
@@ -127,6 +127,7 @@ public sealed partial class MainViewModel
         Mail.Query = mail.Query;
         Mail.Days = mail.Days;
         Mail.Sender = mail.Sender;
+        Mail.OwnSenders = string.Join(", ", mail.OwnSenders);
         Mail.Server = mail.Server;
         Ticket.Pattern = _settings.TicketPattern;
         Ticket.Example = _settings.TicketExample;
@@ -157,6 +158,7 @@ public sealed partial class MainViewModel
         mail.Query = PmJson.OneLine(Mail.Query);
         mail.Days = Mail.DaysValue ?? mail.Days;
         mail.Sender = PmJson.OneLine(Mail.Sender);
+        mail.OwnSenders = MailSettings.SplitSenders(Mail.OwnSenders);
         mail.Server = Mail.CheckedServer;
         _settings.TicketPattern = Ticket.Pattern;
         _settings.TicketExample = PmJson.OneLine(Ticket.Example);

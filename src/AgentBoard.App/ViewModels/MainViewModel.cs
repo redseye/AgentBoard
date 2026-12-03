@@ -1030,7 +1030,10 @@ public sealed partial class MainViewModel : ObservableObject
                 var text = r.Created > 0 ? _s.Count("mailDone", r.Created) : _s.Get("mailNone");
                 var attached = r.Lines.Count(l => l.Action == "attached");
                 if (attached > 0) text += _s.Format("mailAttached", attached);
+                var replied = r.Lines.Count(l => l.Action == "replied");
+                if (replied > 0) text += _s.Format("mailReplied", replied);
                 if (r.ClassifyFailure is not null) text += _s.Format("mailClassifyFailed", _s.Reason(r.ClassifyFailure));
+                if (r.RepliesFailure is not null) text += _s.Format("mailRepliesFailed", _s.Reason(r.RepliesFailure));
                 if (r.MissionsCreated > 0) text += _s.Format("mailMissions", r.MissionsCreated);
                 var failures = r.MissionFailures ?? [];
                 if (failures.Count > 0)

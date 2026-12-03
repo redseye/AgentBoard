@@ -143,7 +143,9 @@ public class MailTests
             new MailLine("XY00000009", "attached", "FW: XY00000009 second mail"),
         ], result.Lines);
 
-        Assert.Equal(2, runner.Requests.Count);
+        // Search, classify, then the replies step (no canned answer for it here: it fails and changes nothing).
+        Assert.Equal(3, runner.Requests.Count);
+        Assert.Equal("no canned answer", result.RepliesFailure);
         var tools = GmailTools.Default;
         Assert.Equal(HeadlessArgs.Mail(MailFetcher.SearchAllowedTools(tools), MailFetcher.SearchSchema, tools), runner.Requests[0].Arguments);
         Assert.Contains("matching the query: from:example.com newer_than:14d", runner.Requests[0].Stdin);
@@ -222,7 +224,7 @@ public class MailTests
         var again = new FakeRunner().Answer(search);
         var next = await Fetch(root, prompts, again);
         Assert.Equal([new MailLine("QA00000301", "known", "FW: Portal_[query]_Login fails-C100")], next.Lines);
-        Assert.Single(again.Requests);                                       // no classify call
+        Assert.Equal([MailFetcher.SearchSchema, MailFetcher.RepliesSchema], again.Requests.Select(r => r.Arguments[^1]));   // no classify call
     }
 
     [Theory]
@@ -317,7 +319,7 @@ public class MailTests
         // Later mail with that ticket attaches to the task by its ticket, without a classify call.
         var later = new FakeRunner().Answer("""{ "threads": [ { "threadId": "re6", "date": "2026-11-06", "from": "a@example.com", "subject": "RE: QA00000601 more" } ] }""");
         Assert.Equal([new MailLine("M-old1", "attached", "RE: QA00000601 more")], (await Fetch(root, prompts, later)).Lines);
-        Assert.Single(later.Requests);
+        Assert.Equal([MailFetcher.SearchSchema, MailFetcher.RepliesSchema], later.Requests.Select(r => r.Arguments[^1]));
     }
 
     [Fact]

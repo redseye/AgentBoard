@@ -103,6 +103,13 @@ public sealed class PmTask(JsonObject json)
     public string WaitingSince { get => Get("waitingSince"); set => SetText("waitingSince", value); }
     public bool IsWaiting => WaitingSince.Length > 0;
 
+    /// <summary>
+    /// When a mail fetch found a new reply from someone else in one of the task's threads (top-level "newReplyAt", in
+    /// <see cref="PmTime.Pattern"/>); '' when there is none to look at. Setting '' removes the field.
+    /// </summary>
+    public string NewReplyAt { get => Get("newReplyAt"); set => SetText("newReplyAt", value); }
+    public bool HasNewReply => NewReplyAt.Length > 0;
+
     /// <summary>A task the user added by hand (source "manual") rather than one from a mail or a session.</summary>
     public bool IsManual => string.Equals(Source, ManualTasks.Source, StringComparison.OrdinalIgnoreCase);
 
@@ -173,8 +180,29 @@ public sealed class PmTask(JsonObject json)
         set => Json["sameThreads"] = PmJson.Array(value);
     }
 
+    /// <summary>
+    /// What a mail fetch last saw of one of the task's threads (its mail's thread or one of <see cref="SameThreads"/>): top-level
+    /// "seenThreads", thread id -&gt; { "messageCount", "newestId" }; null when that thread was not seen yet (absent: none).
+    /// A later fetch compares with it to notice a new reply.
+    /// </summary>
+    public ThreadSeen? SeenOf(string threadId)
+    {
+        if (Json["seenThreads"] is not JsonObject all || all[threadId] is not JsonObject seen) return null;
+        return new ThreadSeen(int.TryParse(PmJson.Str(seen["messageCount"]), NumberStyles.None, CultureInfo.InvariantCulture, out var count) ? count : 0,
+            PmJson.Str(seen["newestId"]));
+    }
+
+    public void SetSeen(string threadId, ThreadSeen seen)
+    {
+        if (Json["seenThreads"] is not JsonObject all) Json["seenThreads"] = all = new JsonObject(PmJson.NodeOptions);
+        all[threadId] = new JsonObject(PmJson.NodeOptions) { ["messageCount"] = seen.MessageCount, ["newestId"] = seen.NewestId };
+    }
+
     string Get(string name) => PmJson.Str(Json[name]);
 }
+
+/// <summary>A thread as a mail fetch last saw it: its message count and the id of the newest message it listed ('' when none).</summary>
+public sealed record ThreadSeen(int MessageCount, string NewestId);
 
 /// <summary>The "mail" object of a task.</summary>
 public sealed class MailInfo(JsonObject json)

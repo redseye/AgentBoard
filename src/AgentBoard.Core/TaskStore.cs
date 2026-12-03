@@ -70,12 +70,25 @@ public sealed class TaskStore(string root)
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
 
-    /// <summary>Loads the task, sets its status (pending, active or done) and saves it. A done task is no longer waiting.</summary>
+    /// <summary>
+    /// Like <see cref="Save"/>, but a done task keeps its updatedAt: the done list shows it as the completion time and sorts
+    /// by it (for changes the user did not make to the task itself, such as a mail fetch noting a thread or a new reply).
+    /// </summary>
+    public void SaveKeepingDoneTime(PmTask task) => Write(task, stamp: !PmStatus.Is(task, PmStatus.Done));
+
+    /// <summary>
+    /// Loads the task, sets its status (pending, active or done) and saves it. A done task is no longer waiting and has no
+    /// new reply flagged.
+    /// </summary>
     public void SetStatus(string id, string status)
     {
         var task = Load(id) ?? throw new InvalidOperationException($"Task not found: {id}");
         task.Status = status;
-        if (PmStatus.Is(task, PmStatus.Done)) task.WaitingSince = "";
+        if (PmStatus.Is(task, PmStatus.Done))
+        {
+            task.WaitingSince = "";
+            task.NewReplyAt = "";
+        }
         Save(task);
     }
 
@@ -89,6 +102,18 @@ public sealed class TaskStore(string root)
         if (task.IsWaiting == waiting) return;
         task.WaitingSince = waiting ? PmTime.Now() : "";
         Save(task);
+    }
+
+    /// <summary>
+    /// "Got it" on a new reply: removes "newReplyAt"; nothing else in the file changes, and nothing is written when the task
+    /// has none. A done task keeps its updatedAt (<see cref="SaveKeepingDoneTime"/>).
+    /// </summary>
+    public void ClearNewReply(string id)
+    {
+        var task = Load(id) ?? throw new InvalidOperationException($"Task not found: {id}");
+        if (!task.HasNewReply) return;
+        task.NewReplyAt = "";
+        SaveKeepingDoneTime(task);
     }
 
     /// <summary>

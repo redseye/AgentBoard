@@ -32,7 +32,11 @@
 - **信件變成任務。** 「收信」透過 Claude Code 的 Gmail 連接器搜尋 Gmail（您設定的搜尋條件，例如 `from:example.com`，往回
   若干天）。每個新的郵件串會成為一筆待開工任務，依您的類別分好、附上簡短摘要和建議的工作資料夾。程式也會為每一筆建立
   Mission 資料夾 `Mission\<站台>\PRO<n>`，裡面有 `INFO.TXT`（Claude 寫的任務規格，接著是原封不動的原始信件內容）和信件的附件。
-  郵件串的單號若符合既有任務，就加到那個任務上，不另建新任務。
+  郵件串的單號若符合既有任務，就加到那個任務上，不另建新任務。收信也會留意回信：多一個步驟讀取找到的每個郵件串的信件清單
+  （只限任務在待開工、進行中或已完成的郵件串；只讀中繼資料，也就是寄件者和標籤，不讀信件內容；每次 Claude 呼叫讀十個郵件串）。
+  任務的郵件串裡若有您和同事（在「設定 › 收信 › 自己人寄件者」設定；您自己寄出的信永遠不算）以外的人寄來新信，這筆任務在
+  「待開工」、「進行中」或「已完成」會多一個「新回信」標籤（在等待中的任務會取消等待，狀態不變），直到您在詳細面板按「知道了」
+  或把它標為完成。
 - **每個詳細面板都有 Mission 區塊。** 「待開工」、「進行中」、「已完成」、「已刪除」都會顯示所選任務的 Mission 資料夾：路徑、「開啟資料夾」
   和裡面的檔案。來自信件的任務如果沒有 Mission 資料夾、或資料夾已不存在，不論在哪個狀態，區塊都會改成提供「建立 Mission
   資料夾」：用一次 Claude 呼叫、唯讀的 Gmail 工具，只為這一筆任務建立資料夾，約需半分鐘到一分鐘。它的條件和「收信」相同
@@ -149,7 +153,8 @@ dotnet publish src\AgentBoard.App -c Release -o publish
   回覆的結尾（都經過截短）交給 `claude -p`。這次呼叫不開任何工具、不載入 MCP 伺服器、也不保存工作階段。和任何 Claude Code
   提示一樣，Claude Code 會把這些文字送到 Anthropic。
 - **只有兩種情況會讀取信件：「收信」和「建立 Mission 資料夾」。** 兩者都經由您自己的 Claude Code 和它的 Gmail 連接器，唯讀。
-  只允許 Gmail 的搜尋和讀取工具（「建立 Mission 資料夾」只有讀取工具），Claude Code 內建工具全部關閉，不會跳出任何權限詢問；
+  只允許 Gmail 的搜尋和讀取工具（「收信」檢查回信的步驟只有讀取郵件串的工具，而且只要中繼資料；「建立 Mission 資料夾」只有讀取工具），
+  Claude Code 內建工具全部關閉，不會跳出任何權限詢問；
   所有可能改變信箱的 Gmail 工具（寄信、回覆、轉寄、草稿、標籤、垃圾郵件、刪除、下載附件）都在拒絕清單上。
 - **信件內容和附件存放在本機**，在您資料資料夾的任務和 Mission 資料夾裡。附件是程式自己從原始郵件內容取出的。
 - **不會送到其他任何地方。** 程式沒有遙測、使用分析或更新檢查。
@@ -157,6 +162,7 @@ dotnet publish src\AgentBoard.App -c Release -o publish
   `DOTNET_CLI_TELEMETRY_OPTOUT=1` 和 `AVALONIA_TELEMETRY_OPTOUT=1`。
 
 「收信」、「建立 Mission 資料夾」和「收工記錄」會使用您 Claude Code 方案的用量；每封信建立 Mission 資料夾約需半分鐘到一分鐘。
+檢查回信會讓每次收信多用 Claude 呼叫：找到的郵件串每十個多一次。
 
 ## 已知限制
 
@@ -187,7 +193,7 @@ docs                        設定說明與截圖
 | `AGENTBOARD_SCRIPTS_DIR` | 比對這個 C# 版本與原本 PowerShell session-manager 腳本的一致性測試 | 放那些腳本的資料夾（`tasks.ps1`、`start-task.ps1`…，不在這個 repository 裡），以及 PATH 上的 `pwsh` |
 | `AGENTBOARD_LIVE_ROOT` | `AGENTBOARD_LIVE_SAVE` 和 `AGENTBOARD_LIVE_MAIL` 用的資料資料夾 | 系統暫存資料夾底下的一個暫用資料夾，裡面要有 `.agentboard-live-test-root` 檔案、內容為 `scratch copy: live tests may write here`；它不能看起來像 checkout（沒有 `src`、`publish`、`.sln` 或 `.lnk`），也不能是 `app-config.json` 裡的資料資料夾 |
 | `AGENTBOARD_LIVE_SAVE=1` | 對目前開著的工作階段做一次真的收工記錄和摘要 | `AGENTBOARD_LIVE_ROOT`、已登入的 Claude Code；會用掉 Claude 用量 |
-| `AGENTBOARD_LIVE_MAIL=1` | 真的搜尋並分類信件（唯讀） | `AGENTBOARD_LIVE_ROOT`、Gmail 連接器、該資料夾 `settings.json` 裡的搜尋條件；會用掉 Claude 用量 |
+| `AGENTBOARD_LIVE_MAIL=1` | 真的搜尋、分類信件並檢查回信（唯讀） | `AGENTBOARD_LIVE_ROOT`、Gmail 連接器、該資料夾 `settings.json` 裡的搜尋條件；會用掉 Claude 用量 |
 | `AGENTBOARD_LIVE_LIST=1` | 唯讀統計這台電腦上 Codex 和 agy 的工作階段數 | 不需其他東西 |
 | `AGENTBOARD_TEST_TEMP` | 測試建立暫用資料夾的位置 | 預設：`%TEMP%\AgentBoard.Tests` |
 

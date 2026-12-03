@@ -21,6 +21,7 @@
     "sync": "Updating tasks…",
     "search": "Searching mail…",
     "classify": "Asking Claude to classify the mail…",
+    "replies": "Checking the tasks’ threads for new replies…",
     "mission": "Building Mission folder {0}/{1}: {2} (about half a minute to a minute each)…"
   },
   "stepOther": "Running: {0}…",
@@ -95,7 +96,9 @@
   "missionMoveDryRunCwd": "; its working folder would become {0}",
   "missionMoveFailed": "The Mission folder was not moved: {0}",
   "mailAttached": ", {0} added to existing tasks",
+  "mailReplied": ", {0} new replies on existing tasks",
   "mailClassifyFailed": " (classification failed: {0})",
+  "mailRepliesFailed": " (checking for new replies failed: {0})",
   "mailFailed": "Fetching mail failed: {0}",
   "confirmCaption": "AgentBoard",
   "confirmDone": "Mark “{0}” as done?",
@@ -108,6 +111,7 @@
   "deleteOk": "Moved “{0}” to “Deleted”; you can restore it there",
   "waitingOn": "Marked “{0}” as waiting",
   "waitingOff": "“{0}” is no longer waiting",
+  "newReplyCleared": "Cleared the new reply on “{0}”",
   "needSelection": "Select a task in the list first",
   "browseTitle": "Choose a working folder",
   "browseTitleFor": "Choose a working folder for “{0}”",
@@ -287,7 +291,10 @@
       "dryRunCommand": "Dry-run command",
       "progress": "Progress",
       "lastPrompt": "Last prompt",
-      "colTicket": "Ticket"
+      "colTicket": "Ticket",
+      "newReply": "New reply",
+      "newReplyAt": "New reply, found {0}",
+      "gotIt": "Got it"
     },
     "rail": {
       "refreshTip": "Reload tasks, day-end records and which sessions are running",
@@ -310,7 +317,7 @@
       "settings": "Settings"
     },
     "banner": {
-      "dryRun": "Dry run: only opening terminals and moving Mission folders are simulated. “Open selected” and “Start and open” only show the command they would run, open no window and change no task; “Move to another group” only says how it would move the folder. Everything else (Start, Mark done, Waiting, Delete, Restore, Add task, Fetch mail, Create Mission folder, Save day-end record, Save settings) still runs and writes data."
+      "dryRun": "Dry run: only opening terminals and moving Mission folders are simulated. “Open selected” and “Start and open” only show the command they would run, open no window and change no task; “Move to another group” only says how it would move the folder. Everything else (Start, Mark done, Waiting, Got it, Delete, Restore, Add task, Fetch mail, Create Mission folder, Save day-end record, Save settings) still runs and writes data."
     },
     "active": {
       "title": "Active",
@@ -508,6 +515,9 @@
         "sender": "Sender",
         "senderPlaceholder": "Optional, e.g. example.com",
         "senderHint": "How the prompts name who the mail comes from (a domain or an address); empty: the prompts quote the search.",
+        "ownSenders": "Own senders",
+        "ownSendersPlaceholder": "Optional, e.g. me@example.com, example.com",
+        "ownSendersHint": "Your and your coworkers’ addresses or domains (a domain includes its subdomains), separated by commas. New mail from them in a task’s thread is not flagged as a new reply; empty: all new mail is.",
         "advanced": "Advanced",
         "server": "Connector name",
         "serverHint": "The name of the Gmail MCP server in Claude Code, by default claude.ai Gmail; the tool names are made from it.",

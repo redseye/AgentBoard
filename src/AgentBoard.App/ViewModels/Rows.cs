@@ -137,6 +137,7 @@ public sealed partial class ActiveRow : ToolTagged
         Date = BoardRules.DateOf(task);
         DateDetail = PendingRow.DateDetailOf(task, s, labelled: true);
         WaitingTip = task.IsWaiting ? s.Format("ui.active.waitingSince", task.WaitingSince) : "";
+        NewReplyTip = PendingRow.NewReplyTipOf(task, s);
         ToolName = task.Session is null ? "" : toolName;
         FullTitle = title;
         // The working folder's button: only an existing directory opens; otherwise the tooltip says why.
@@ -172,6 +173,10 @@ public sealed partial class ActiveRow : ToolTagged
     /// <summary>The task waits on someone else: a chip under its state, and "waiting since" with the time.</summary>
     public bool IsWaiting => Task.IsWaiting;
     public string WaitingTip { get; }
+
+    /// <summary>A mail fetch found a new reply in one of the task's threads: a chip under its state, and when in the detail panel.</summary>
+    public bool HasNewReply => Task.HasNewReply;
+    public string NewReplyTip { get; }
 
     public string FullTitle { get; }
     public string Cwd => Task.Cwd;
@@ -269,6 +274,13 @@ public sealed partial class PendingRow(PmTask task, Strings s, string? missionFo
     public static string DateDetailOf(PmTask task, Strings s, bool labelled = false) =>
         task.Mail is not null ? (labelled && task.Mail.Date.Length > 0 ? s.Format("mailReceivedOn", task.Mail.Date) : task.Mail.Date)
         : labelled && task.CreatedAt.Length == 0 ? "" : s.Format("createdOn", task.CreatedAt);
+
+    /// <summary>A mail fetch found a new reply in one of the task's threads: a chip under its ticket, and when in the detail panel.</summary>
+    public bool HasNewReply => Task.HasNewReply;
+    public string NewReplyTip { get; } = NewReplyTipOf(task, s);
+
+    /// <summary>The new-reply chip's tooltip on every page (the detail panel's chip shows it as its text): when the fetch found it; '' without one.</summary>
+    public static string NewReplyTipOf(PmTask task, Strings s) => task.HasNewReply ? s.Format("ui.common.newReplyAt", task.NewReplyAt) : "";
 
     public string Description => Task.Description;
     public bool HasDescription => Description.Length > 0;
@@ -383,6 +395,10 @@ public sealed class DoneRow(PmTask task, Strings s, string? missionFolder = null
     public string Date { get; } = BoardRules.DateOf(task);
     public string DateDetail { get; } = PendingRow.DateDetailOf(task, s, labelled: true);
     public bool HasDateDetail => DateDetail.Length > 0;
+
+    /// <summary>A mail fetch found a new reply in one of the task's threads: a chip under its ticket, and when in the detail panel.</summary>
+    public bool HasNewReply => Task.HasNewReply;
+    public string NewReplyTip { get; } = PendingRow.NewReplyTipOf(task, s);
 }
 
 /// <summary>A tool in a choice list (start row, default tool).</summary>

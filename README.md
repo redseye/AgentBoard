@@ -42,6 +42,11 @@ for each task where it stands and what the next step is.
   short summary and suggested working folders. For each one the app makes a Mission folder,
   `Mission\<site>\PRO<n>`, with an `INFO.TXT` (a task spec written by Claude, then the original mail text as it was) and
   the mail's attachments. A thread whose ticket number matches an existing task is added to that task instead.
+  Fetching also notices replies: an extra step reads the message list of every thread found whose task is to start,
+  active or done (metadata only: senders and labels, no message text; ten threads per Claude call). When someone other
+  than you and your coworkers (Settings › Mail › Own senders; mail you sent never counts) wrote a new message in a
+  task's thread, the task shows a "New reply" chip on *To start*, *Active* or *Done* (a waiting task stops waiting, and
+  the status stays) until you press "Got it" in its detail panel or mark it done.
 - **A Mission box in every detail panel.** *To start*, *Active*, *Done* and *Deleted* show the selected task's Mission folder: its
   path, "Open folder" and the files in it. A mail task without a Mission folder, or whose folder is gone, gets
   "Create Mission folder" instead, in any state: one Claude call with read-only Gmail tools builds the folder for that one
@@ -172,8 +177,9 @@ described in [docs/configuration.md](docs/configuration.md).
   name, folder, title, first and last prompts and the end of the last reply, shortened. That call runs with no tools, no
   MCP servers and no saved session. Like any Claude Code prompt, Claude Code sends this text to Anthropic.
 - **Mail is read in two cases only: "Fetch mail" and "Create Mission folder".** Both go through your own Claude Code and
-  its Gmail connector, read-only. Only the Gmail search and read tools are allowed ("Create Mission folder" gets only the
-  read tools), Claude Code's built-in tools are off, nothing can ask for permission, and every Gmail tool that could
+  its Gmail connector, read-only. Only the Gmail search and read tools are allowed (the step of "Fetch mail" that checks
+  for replies gets only the thread-read tool and asks for metadata only; "Create Mission folder" gets only the read
+  tools), Claude Code's built-in tools are off, nothing can ask for permission, and every Gmail tool that could
   change the mailbox (send, reply, forward, drafts, labels, spam, trash, attachment download) is on a deny list.
 - **Mail text and attachments are stored locally**, in the tasks and Mission folders of your data folder. Attachments are
   taken out of the raw message by the app itself.
@@ -182,7 +188,8 @@ described in [docs/configuration.md](docs/configuration.md).
   tooling send anonymous build telemetry unless you set `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `AVALONIA_TELEMETRY_OPTOUT=1`.
 
 "Fetch mail", "Create Mission folder" and "Save day-end record" use your Claude Code plan's usage; building a Mission
-folder takes about half a minute to a minute per mail.
+folder takes about half a minute to a minute per mail. Checking for replies adds one Claude call per ten threads found
+to every mail fetch.
 
 ## Known limitations
 
@@ -217,7 +224,7 @@ environment variables and are skipped otherwise:
 | `AGENTBOARD_SCRIPTS_DIR` | Parity tests that compare this C# port with the original PowerShell session-manager scripts | The folder holding those scripts (`tasks.ps1`, `start-task.ps1`, …; not part of this repository) and `pwsh` on PATH |
 | `AGENTBOARD_LIVE_ROOT` | The data folder for `AGENTBOARD_LIVE_SAVE` and `AGENTBOARD_LIVE_MAIL` | A scratch folder under the system temp folder that holds a file `.agentboard-live-test-root` with the text `scratch copy: live tests may write here`; it must not look like a checkout (no `src`, `publish`, `.sln` or `.lnk`) and must not be the data folder in your `app-config.json` |
 | `AGENTBOARD_LIVE_SAVE=1` | A real day-end record and summary of the sessions open now | `AGENTBOARD_LIVE_ROOT`, Claude Code signed in; uses your Claude usage |
-| `AGENTBOARD_LIVE_MAIL=1` | A real mail search and classification (read-only) | `AGENTBOARD_LIVE_ROOT`, the Gmail connector, a mail search in that folder's `settings.json`; uses your Claude usage |
+| `AGENTBOARD_LIVE_MAIL=1` | A real mail search, classification and check for replies (read-only) | `AGENTBOARD_LIVE_ROOT`, the Gmail connector, a mail search in that folder's `settings.json`; uses your Claude usage |
 | `AGENTBOARD_LIVE_LIST=1` | Read-only counts of the Codex and agy sessions on this computer | Nothing else |
 | `AGENTBOARD_TEST_TEMP` | Where tests create their throw-away folders | Default: `%TEMP%\AgentBoard.Tests` |
 

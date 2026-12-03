@@ -54,7 +54,7 @@ public sealed class AppSettings
 
     public Dictionary<string, ToolSettings> Tools { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>"mail": the query, days, MCP server and sender name of the mail fetch (no query: the fetch does nothing).</summary>
+    /// <summary>"mail": the query, days, MCP server, sender name and own senders of the mail fetch (no query: the fetch does nothing).</summary>
     public MailSettings Mail { get; set; } = new();
 
     /// <summary>"ticketPattern": the regular expression of a ticket number; empty: tickets are not detected.</summary>
@@ -174,6 +174,7 @@ public sealed class AppSettings
         if (Mail.Days != _loadedMail.Days) SetMail("days", Mail.Days);
         if (Mail.Server != _loadedMail.Server) SetMail("server", Mail.Server);
         if (Mail.Sender != _loadedMail.Sender) SetMail("sender", Mail.Sender);
+        if (!Mail.OwnSenders.SequenceEqual(_loadedMail.OwnSenders, StringComparer.Ordinal)) SetMail("ownSenders", PmJson.Array(Mail.OwnSenders));
         if (Mail.Enabled != _loadedMail.Enabled && Mail.Enabled is bool enabled) SetMail("enabled", enabled);
         if (TicketPattern != _loadedTicketPattern) json["ticketPattern"] = TicketPattern;
         if (TicketExample != _loadedTicketExample) json["ticketExample"] = TicketExample;

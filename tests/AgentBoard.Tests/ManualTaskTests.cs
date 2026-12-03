@@ -163,7 +163,7 @@ public class ManualTaskInterplayTests
 
         Assert.Equal([new MailLine("QA00000601", "attached", "RE: QA00000601 需求補充")], result.Lines);
         Assert.Equal(0, result.Created);
-        Assert.Single(runner.Requests);                                   // nothing new, so nothing to classify
+        Assert.Equal([MailFetcher.SearchSchema, MailFetcher.RepliesSchema], runner.Requests.Select(r => r.Arguments[^1]));   // nothing new, so nothing to classify
         var t = Assert.Single(store.LoadAll());
         Assert.Equal(("m1", "a@example.com", "2026-11-23"), (t.Mail!.ThreadId, t.Mail.From, t.Mail.Date));
         Assert.Equal(("我寫的說明", "manual", "pending", "自己加的任務"), (t.Description, t.Source, t.Status, t.Title));
@@ -499,9 +499,12 @@ public class BoardActionViewModelTests
             { "threads": [ { "threadId": "n1", "date": "2026-11-22", "from": "a@example.com", "subject": "QA00000604 one" },
                            { "threadId": "n2", "date": "2026-11-22", "from": "b@example.com", "subject": "two" } ] }
             """;
+        const string Replies = """{ "threads": [ { "threadId": "n1", "messages": [] }, { "threadId": "n2", "messages": [] } ] }""";
         var runner = new FakeRunner().Answer(Search)
             .Answer("""{ "threads": [ { "threadId": "n1", "category": "OTHER", "brand": "", "summary": "s" } ] }""")
-            .Answer(Search);
+            .Answer(Replies)
+            .Answer(Search)
+            .Answer(Replies);
         var vm = Create(root, new ProviderRegistry([new FakeProvider(ToolIds.Claude, [])]), runner, new DryRunTerminalLauncher(new WindowsTerminalDescriber()));
 
         await vm.FetchMailCommand.ExecuteAsync(null);

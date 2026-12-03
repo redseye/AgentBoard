@@ -17,6 +17,7 @@
     "sync": "正在更新任務…",
     "search": "正在搜尋信件…",
     "classify": "正在請 Claude 分類信件…",
+    "replies": "正在檢查任務信件串有沒有新回信…",
     "mission": "正在建立 Mission 資料夾 {0}/{1}：{2}（每筆約需半分鐘到一分鐘）…"
   },
   "stepOther": "正在執行：{0}…",
@@ -83,7 +84,9 @@
   "missionMoveDryRunCwd": "；工作資料夾會跟著改為 {0}",
   "missionMoveFailed": "沒有搬移 Mission 資料夾：{0}",
   "mailAttached": "，併入既有任務 {0} 筆",
+  "mailReplied": "，既有任務有新回信 {0} 筆",
   "mailClassifyFailed": "（分類失敗：{0}）",
+  "mailRepliesFailed": "（檢查新回信失敗：{0}）",
   "mailFailed": "收信失敗：{0}",
   "confirmCaption": "工作階段管理",
   "confirmDone": "要把「{0}」標為完成嗎？",
@@ -96,6 +99,7 @@
   "deleteOk": "已將「{0}」移到「已刪除」，可以在那裡恢復",
   "waitingOn": "已將「{0}」標為等待中",
   "waitingOff": "已取消「{0}」的等待",
+  "newReplyCleared": "已確認「{0}」的新回信",
   "needSelection": "請先在清單中選一筆任務",
   "browseTitle": "選擇工作資料夾",
   "browseTitleFor": "選擇「{0}」的工作資料夾",
@@ -272,7 +276,10 @@
       "dryRunCommand": "試跑指令",
       "progress": "做到哪",
       "lastPrompt": "最後的提問",
-      "colTicket": "單號"
+      "colTicket": "單號",
+      "newReply": "新回信",
+      "newReplyAt": "新回信，{0} 收信時發現",
+      "gotIt": "知道了"
     },
     "rail": {
       "refreshTip": "重新讀取任務、收工紀錄與執行狀態",
@@ -295,7 +302,7 @@
       "settings": "設定"
     },
     "banner": {
-      "dryRun": "試跑模式：只有開啟終端機和搬移 Mission 資料夾是模擬的。「開啟所選」與「開工並開啟」只會顯示將執行的指令，不會開啟任何視窗，也不會變更任務；「移到其他分組」只會說明會怎麼搬移。其他動作（開工、標為完成、等待中、刪除、恢復、新增任務、收信、建立 Mission 資料夾、收工記錄、儲存設定）仍會真的執行並寫入資料。"
+      "dryRun": "試跑模式：只有開啟終端機和搬移 Mission 資料夾是模擬的。「開啟所選」與「開工並開啟」只會顯示將執行的指令，不會開啟任何視窗，也不會變更任務；「移到其他分組」只會說明會怎麼搬移。其他動作（開工、標為完成、等待中、知道了、刪除、恢復、新增任務、收信、建立 Mission 資料夾、收工記錄、儲存設定）仍會真的執行並寫入資料。"
     },
     "active": {
       "title": "進行中",
@@ -493,6 +500,9 @@
         "sender": "寄件來源",
         "senderPlaceholder": "選填，例如 example.com",
         "senderHint": "提示詞裡怎麼稱呼寄件者（網域或地址）；留空時改用搜尋條件。",
+        "ownSenders": "自己人寄件者",
+        "ownSendersPlaceholder": "選填，例如 me@example.com, example.com",
+        "ownSendersHint": "你和同事的地址或網域（網域含子網域），用逗號分隔。任務的信件串裡由他們寄出的新信不會標成新回信；留空時每封新信都算。",
         "advanced": "進階",
         "server": "連接器名稱",
         "serverHint": "Claude Code 裡 Gmail MCP 伺服器的名稱，預設是 claude.ai Gmail；工具名稱由它組成。",

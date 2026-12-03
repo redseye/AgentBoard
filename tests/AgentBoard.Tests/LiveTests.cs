@@ -66,6 +66,7 @@ public class LiveTests(ITestOutputHelper output)
         if (result.SearchFailed) text.AppendLine($"MAIL-FAILED {result.FailReason}");
         text.AppendLine($"FOUND {result.Found} threads");
         if (result.ClassifyFailure is not null) text.AppendLine($"CLASSIFY failed | {result.ClassifyFailure}");
+        if (result.RepliesFailure is not null) text.AppendLine($"REPLIES failed | {result.RepliesFailure}");
         foreach (var l in result.Lines) text.AppendLine($"MAIL {l.TaskId} | {l.Action} | {l.Text}");
         text.AppendLine($"DONE {result.Created} new");
         Report(root, "live-mail.txt", text);

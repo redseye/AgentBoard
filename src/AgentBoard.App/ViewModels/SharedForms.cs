@@ -153,7 +153,7 @@ public sealed partial class TerminalStatusViewModel : ObservableObject
 }
 
 /// <summary>
-/// Mail: the switch, the Gmail search and the days (plus the sender and the connector name where <see cref="ShowAdvanced"/>
+/// Mail: the switch, the Gmail search and the days (plus the sender, the own senders and the connector name where <see cref="ShowAdvanced"/>
 /// is set), their validation, and the token-free connector check with its state and what to do.
 /// </summary>
 public sealed partial class MailFormViewModel : ObservableObject
@@ -175,7 +175,7 @@ public sealed partial class MailFormViewModel : ObservableObject
         _cancel = cancel;
     }
 
-    /// <summary>The sender and the connector name are shown (the settings page; the wizard leaves them at their defaults).</summary>
+    /// <summary>The sender, the own senders and the connector name are shown (the settings page; the wizard leaves them at their defaults).</summary>
     public bool ShowAdvanced { get; init; }
 
     /// <summary>Turning the switch on checks the connector at once.</summary>
@@ -188,6 +188,9 @@ public sealed partial class MailFormViewModel : ObservableObject
     [ObservableProperty] private string _query = "";
     [ObservableProperty] private decimal? _days = MailSettings.DefaultDays;
     [ObservableProperty] private string _sender = "";
+
+    /// <summary>The own senders as typed (<see cref="MailSettings.SplitSenders"/> makes the list).</summary>
+    [ObservableProperty] private string _ownSenders = "";
     [ObservableProperty] private string _server = MailSettings.DefaultServer;
     [ObservableProperty] private ConnectorStatus? _status;
     [ObservableProperty] private bool _isChecking;
@@ -244,6 +247,7 @@ public sealed partial class MailFormViewModel : ObservableObject
     partial void OnQueryChanged(string value) => Edited();
     partial void OnDaysChanged(decimal? value) => Edited();
     partial void OnSenderChanged(string value) => Edited();
+    partial void OnOwnSendersChanged(string value) => Edited();
 
     partial void OnServerChanged(string value)
     {
