@@ -26,7 +26,7 @@ public class SearchTests
     [InlineData("acm", true)]                  // the brand
     [InlineData("report portal acm", true)]    // every word, each in some field
     [InlineData("  monthly   ACM ", true)]
-    [InlineData("report　acm", true)]      // a full-width space separates words too
+    [InlineData("report\u3000acm", true)]      // a full-width space separates words too
     [InlineData("report missing", false)]      // every word must match
     [InlineData("report-portal", false)]       // one word, in no field
     [InlineData("followup", false)]            // not the next step,
