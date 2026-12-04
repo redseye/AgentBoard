@@ -197,7 +197,11 @@ public class HeadlessTests
         Assert.Equal(["-p", "--model", "sonnet", "--tools", "", "--allowedTools", "A", "--disallowedTools", tools.DeniedArgument,
             "--permission-mode", "dontAsk", "--permission-prompts", "none", "--no-session-persistence", "--disable-slash-commands",
             "--output-format", "json", "--json-schema", "S"], args);
+        // Each of these flags drops the claude.ai Gmail connector (the claude.ai connectors never connected with them).
         Assert.DoesNotContain("--strict-mcp-config", args);
+        Assert.DoesNotContain("--setting-sources", args);
+        Assert.DoesNotContain("--restricted", args);
+        Assert.DoesNotContain("--safe-mode", args);
     }
 
     [Fact]

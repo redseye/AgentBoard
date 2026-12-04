@@ -27,6 +27,12 @@ public static class MissionFolders
     static readonly char[] Forbidden = ['\\', '/', ':', '*', '?', '"', '<', '>', '|'];
     static readonly Regex BidiControls = new("[\u200E\u200F\u202A-\u202E\u2066-\u2069]");
 
+    // Files that coding agents read as instructions when they find them in a folder (Claude Code, Codex, Gemini CLI).
+    static readonly HashSet<string> AgentInstructionFiles = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "CLAUDE.md", "CLAUDE.local.md", "AGENTS.md", "AGENTS.override.md", "GEMINI.md",
+    };
+
     public static string MissionRoot(string root) => Path.Combine(root, DirName);
 
     public static bool IsValidSiteName(string? name) => name is not null && SitePattern.IsMatch(name) && !DeviceName.IsMatch(name);
@@ -91,8 +97,9 @@ public static class MissionFolders
 
     /// <summary>
     /// A file name that is safe to create in a Mission folder: no path separators or reserved characters, no control or
-    /// bidi characters, no leading dots, no trailing dots or spaces, no device names, at most 120 characters, and not
-    /// one of <paramref name="taken"/> (compared ignoring case; INFO.TXT should be in it). The extension is kept as it was.
+    /// bidi characters, no leading dots, no trailing dots or spaces, no device names, no name of an agent instruction file
+    /// (CLAUDE.md and the like, in any case, get a leading _), at most 120 characters, and not one of
+    /// <paramref name="taken"/> (compared ignoring case; INFO.TXT should be in it). The extension is kept as it was.
     /// The chosen name is added to <paramref name="taken"/>.
     /// </summary>
     public static string SafeFileName(string? name, string? mimeType, ISet<string> taken)
@@ -106,12 +113,31 @@ public static class MissionFolders
         var stem = n[..^ext.Length];
         if (ext.Length > 20) { stem = n; ext = ""; }
         if (stem.Length == 0) stem = "attachment";
-        if (DeviceName.IsMatch(stem)) stem = "_" + stem;
+        if (DeviceName.IsMatch(stem) || AgentInstructionFiles.Contains(stem + ext)) stem = "_" + stem;
         if (stem.Length + ext.Length > MaxFileNameLength) stem = stem[..(MaxFileNameLength - ext.Length)].TrimEnd('.', ' ');
         var candidate = stem + ext;
         for (var i = 2; taken.Contains(candidate); i++) candidate = stem + "-" + i.ToString(CultureInfo.InvariantCulture) + ext;
         taken.Add(candidate);
         return candidate;
+    }
+
+    /// <summary>The Mark of the Web an attachment gets: the Internet zone, from Gmail.</summary>
+    public const string ZoneIdentifier = "[ZoneTransfer]\r\nZoneId=3\r\nHostUrl=https://mail.google.com/\r\n";
+
+    /// <summary>
+    /// Marks a saved attachment as downloaded from the Internet (its Zone.Identifier stream), so that Windows and Office
+    /// treat it as they treat a mail attachment saved from a browser. Where the stream cannot be written (not Windows, a
+    /// FAT or exFAT drive, no access) the file stays unmarked and nothing fails. True when the mark was written.
+    /// </summary>
+    public static bool MarkFromInternet(string path)
+    {
+        if (!OperatingSystem.IsWindows()) return false;   // elsewhere "name:Zone.Identifier" would be a new file
+        try
+        {
+            File.WriteAllBytes(path + ":Zone.Identifier", Encoding.ASCII.GetBytes(ZoneIdentifier));
+            return true;
+        }
+        catch (Exception) { return false; }
     }
 
     /// <summary>An extension for a nameless part, from its media type.</summary>

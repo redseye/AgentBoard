@@ -121,8 +121,9 @@ public static class HeadlessArgs
     ];
 
     /// <summary>
-    /// The Mission call: as <see cref="Mail"/> (same denied list, download included), reading the thread and each message
-    /// with attachments in RAW form; stream-json so the tool results (the RAW messages) reach the app, not only the answer.
+    /// The Mission call: as <see cref="Mail"/> (same configuration and denied list, download included), reading the thread
+    /// and each message with attachments in RAW form; stream-json so the tool results (the RAW messages) reach the app, not
+    /// only the answer.
     /// </summary>
     public static IReadOnlyList<string> Mission(string schema, GmailTools tools) =>
     [
@@ -132,8 +133,12 @@ public static class HeadlessArgs
     ];
 
     /// <summary>
-    /// The mail fetch (search and classify). No --strict-mcp-config: it would remove the Gmail connector. Built-in tools are off,
-    /// only the allowed Gmail tools may run (dontAsk), and nothing can prompt.
+    /// The mail fetch (search, classify and the reply check). It runs with the user's own Claude Code configuration, because
+    /// the claude.ai Gmail connector loads only with it: --strict-mcp-config removes the connector, and so do
+    /// --setting-sources project, --restricted and --safe-mode (tried with Claude Code 2.1.336: the claude.ai connectors
+    /// never connected). So the user's settings, hooks, plugins and MCP servers load as well. Built-in tools are off; under
+    /// dontAsk a tool runs only when it is allowed here or by the user's own permissions.allow rules, and nothing can
+    /// prompt. The denied Gmail tools stay denied even when a settings file allows them (a deny rule wins over an allow rule).
     /// </summary>
     public static IReadOnlyList<string> Mail(string allowedTools, string schema, GmailTools tools) =>
     [

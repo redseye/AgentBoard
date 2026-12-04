@@ -87,8 +87,10 @@ public sealed class MissionBuilder(IHeadlessTranscriptRunner runner)
                 var name = MissionFolders.SafeFileName(f.FileName, f.MediaType, taken);
                 try
                 {
-                    using (var stream = new FileStream(Path.Combine(dir, name), FileMode.CreateNew, FileAccess.Write)) stream.Write(f.Content);
+                    var path = Path.Combine(dir, name);
+                    using (var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write)) stream.Write(f.Content);
                     saved.Add(new SavedFile(name, f.Content.Length));
+                    MissionFolders.MarkFromInternet(path);   // best effort: an unmarked file is still saved
                 }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { notSaved.Add(new NotSavedFile(name, "write-failed")); }
             }
