@@ -1,5 +1,18 @@
 <Project>
 
+  <!-- The release version. The SDK derives the assembly and file versions (0.1.0.0) and the informational version
+       (0.1.0, plus "+<commit>" when built from a git checkout); the settings page shows it without the commit. -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+
+  <!-- The single-file release (README, "Build and run") is built without symbols: no .pdb, and no local .pdb path in the
+       .dll files. The app project also leaves the packages' native .pdb files out of that publish. -->
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <DebugType>None</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
   <!-- CI builds map the source paths in the .dll and .pdb files to a neutral root; local builds keep the local path. -->
   <PropertyGroup Condition="'$(GITHUB_ACTIONS)' == 'true'">
     <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>

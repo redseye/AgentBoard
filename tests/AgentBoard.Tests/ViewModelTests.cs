@@ -29,7 +29,8 @@ public class ClosingTests
     {
         root.File(@"Prompts\summarize-prompt.md", "P");
         var claude = new FakeProvider(ToolIds.Claude, [new AgentSession(ToolIds.Claude, "s-1", @"D:\work", "n", "idle", 1)]);
-        var services = new MainViewModel.Services(root.Path, true, new TaskStore(root.Path), new ProviderRegistry([claude]),
+        // Not a dry run (that refuses the day-end record); the runner and launcher are fakes.
+        var services = new MainViewModel.Services(root.Path, false, new TaskStore(root.Path), new ProviderRegistry([claude]),
             new DryRunTerminalLauncher(new WindowsTerminalDescriber()), runner, new PromptFiles(Path.Combine(root.Path, "Prompts")));
         return new MainViewModel(services, Strings.Load());
     }

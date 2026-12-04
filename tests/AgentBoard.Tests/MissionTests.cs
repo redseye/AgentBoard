@@ -743,8 +743,9 @@ public class MissionCreateTests
     }
 
     static MainViewModel Vm(TempRoot root, IHeadlessTranscriptRunner? missions, Func<string, string, CancellationToken, Task<ConnectorStatus>>? check = null,
-        List<AgentSession>? running = null, IHeadlessRunner? mail = null, IFolderOpener? opener = null) =>
-        new(new MainViewModel.Services(root.Path, true, new TaskStore(root.Path), new ProviderRegistry([new FakeProvider(ToolIds.Claude, running ?? [])]),
+        List<AgentSession>? running = null, IHeadlessRunner? mail = null, IFolderOpener? opener = null, bool dryRun = false) =>
+        // Not a dry run unless asked (a dry run refuses Create Mission folder and Fetch mail); every runner here is a fake.
+        new(new MainViewModel.Services(root.Path, dryRun, new TaskStore(root.Path), new ProviderRegistry([new FakeProvider(ToolIds.Claude, running ?? [])]),
             new DryRunTerminalLauncher(new WindowsTerminalDescriber()), mail ?? new FakeRunner(), new PromptFiles(TestPrompts.Dir()), missions,
             opener ?? new RecordingOpener(), MailCheck: check), S);
 
@@ -844,6 +845,26 @@ public class MissionCreateTests
         Assert.True(vm.CanCreateMission);
         Assert.Empty(missions.Requests);
         Assert.False(Vm(root, null).CanCreateMission);                             // no Mission runner (never so in the app)
+    }
+
+    [Fact]
+    public async Task A_dry_run_says_it_does_not_run_and_calls_and_writes_nothing()
+    {
+        using var root = Root();
+        var store = new TaskStore(root.Path);
+        MailTask(store, "QA00000741", "active", session: "s-741");
+        var before = File.ReadAllBytes(store.PathOf("QA00000741"));
+        var checks = 0;
+        var missions = new FakeTranscriptRunner(_ => throw new InvalidOperationException("never called"));
+        var vm = Vm(root, missions, check: (_, _, _) => { checks++; return Task.FromResult(SettingsVm.Status(ConnectorState.Connected)); }, dryRun: true);
+        Assert.True(vm.CanCreateMission);                                          // pressing it says why nothing happens
+
+        await vm.CreateMissionCommand.ExecuteAsync(vm.ActiveRows.Single().Mission);
+
+        Assert.Equal((S.Get("missionCreateDryRun"), false, false), (vm.StatusText, vm.StatusIsError, vm.IsBusy));
+        Assert.Equal((0, 0), (missions.Requests.Count, checks));                   // not even the connector check
+        Assert.False(Directory.Exists(Path.Combine(root.Path, "Mission")));
+        Assert.Equal(before, File.ReadAllBytes(store.PathOf("QA00000741")));
     }
 
     [Fact]

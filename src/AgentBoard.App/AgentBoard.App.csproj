@@ -12,6 +12,14 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
   </PropertyGroup>
 
+  <!-- The single-file release (see README, "Build and run") ships no symbols: Directory.Build.props builds no .pdb for the
+       app's own assemblies, and the native .pdb files the SkiaSharp and HarfBuzzSharp packages carry (about 100 MB) are not copied. -->
+  <Target Name="LeaveSymbolsOutOfSingleFilePublish" AfterTargets="ComputeResolvedFilesToPublishList" Condition="'$(PublishSingleFile)' == 'true'">
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Extension)' == '.pdb'" />
+    </ItemGroup>
+  </Target>
+
   <ItemGroup>
     <PackageReference Include="Avalonia" Version="12.1.6" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.6" />
@@ -34,6 +42,9 @@
     <Content Include="Prompts\**\*.md;Prompts\**\*.json;Prompts\**\*.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
     <!-- Neutral examples of the two user files (rules and settings), shipped next to the exe in Samples\. -->
     <Content Include="Samples\*.json" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <!-- The licence and the third-party notices (MIT, BSD-3-Clause and Apache-2.0 ask for them next to the binaries): published
+         next to the exe, outside the single-file bundle. -->
+    <None Include="..\..\LICENSE;..\..\THIRD-PARTY-NOTICES.md" Link="%(Filename)%(Extension)" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
   </ItemGroup>
 
 </Project>

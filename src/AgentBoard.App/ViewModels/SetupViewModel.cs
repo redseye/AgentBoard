@@ -86,6 +86,7 @@ public sealed partial class SetupViewModel : ObservableObject
     /// <paramref name="CheckConnector"/> is the full connector check of a server; <paramref name="OnPath"/> says whether a
     /// command is on PATH (nothing is launched). <paramref name="PickFolder"/> (title, start folder) may be set by the window.
     /// <paramref name="PromptsRoot"/> is the Prompts folder next to the exe (the guide template of each language; null: no guide).
+    /// <paramref name="SuggestedDataRoot"/> is the data folder a first run starts with (null: Documents\AgentBoard).
     /// </summary>
     public sealed record Services(
         string ProfileDirectory,
@@ -96,15 +97,20 @@ public sealed partial class SetupViewModel : ObservableObject
         Func<string, bool> OnPath,
         Func<DateTime> Clock,
         Func<string, string?, Task<string?>>? PickFolder = null,
-        string? PromptsRoot = null)
+        string? PromptsRoot = null,
+        string? SuggestedDataRoot = null)
     {
         /// <summary>The real services: the providers' detection (with the overrides of <paramref name="settings"/>), the claude commands and PATH.</summary>
         public static Services Create(string profileDirectory, ProviderRegistry providers, AppSettings? settings = null, string? promptsRoot = null)
         {
             var claude = settings?.For(ToolIds.Claude).ExecutableOverride ?? ClaudeProvider.DefaultExecutable;
+            var documents = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments);
+            // Documents only when no session would be refused there and OneDrive does not sync it (see SetupWriter.SuggestedRoot).
+            var suggested = SetupWriter.SuggestedRoot(documents, Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                Path.GetPathRoot(Environment.SystemDirectory) is { Length: > 0 } drive ? drive : @"C:\", SetupWriter.CloudFolders());
             return new Services(
                 profileDirectory,
-                Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments),
+                documents,
                 () => providers.All.Select(p =>
                 {
                     var d = p.Detect(settings?.For(p.Id).ExecutableOverride);
@@ -115,7 +121,8 @@ public sealed partial class SetupViewModel : ObservableObject
                 name => ExecutableLocator.FindOnPath(name) is not null,
                 () => DateTime.Now,
                 null,
-                promptsRoot ?? Path.Combine(AppContext.BaseDirectory, "Prompts"));
+                promptsRoot ?? Path.Combine(AppContext.BaseDirectory, "Prompts"),
+                suggested);
         }
 
         /// <summary>
@@ -191,10 +198,10 @@ public sealed partial class SetupViewModel : ObservableObject
         Mail = new MailFormViewModel(_s, (server, ct) => services.CheckConnector(server, services.Clock(), ct), MailChanged, services.Clock, _cts.Token);
         Ticket = new TicketFormViewModel(_s, TicketChanged);
 
-        // A re-run starts from the current values; a first run from the defaults (Documents\AgentBoard).
+        // A re-run starts from the current values; a first run from the defaults (the suggested data folder).
         var p = prefill ?? new SetupChoices();
         Language = UiLanguage.Normalize(p.Language);
-        DataRoot = p.DataRoot.Trim().Length > 0 ? p.DataRoot.Trim() : SetupWriter.DefaultRoot(services.DocumentsFolder);
+        DataRoot = p.DataRoot.Trim().Length > 0 ? p.DataRoot.Trim() : services.SuggestedDataRoot ?? SetupWriter.DefaultRoot(services.DocumentsFolder);
         foreach (var (tool, on) in p.Tools) _toolChoice[tool] = on;
         _defaultToolId = p.DefaultTool;
         Terminal.Shell = TerminalShell.Normalize(p.Shell);
@@ -476,13 +483,14 @@ public sealed partial class SetupViewModel : ObservableObject
 
     void UpdateData()
     {
-        var problem = SetupWriter.RootProblem(DataRoot);
+        // A path with a space, a quote or a semicolon is refused here: no session could be started from it later.
+        var problem = SetupWriter.ChoiceProblem(DataRoot);
         DataError = problem is null ? "" : _s.Get("setup.data.error." + problem);
         if (problem is null)
         {
             var root = SetupWriter.Normalize(DataRoot);
             DataStatus = _s.Get(!Directory.Exists(root) ? "setup.data.statusNew" : SetupWriter.HoldsData(root) ? "setup.data.statusData" : "setup.data.statusEmpty");
-            DataWarning = SetupWriter.NeedsQuoting(root) ? _s.Get("setup.data.warnQuoting") : "";
+            DataWarning = SetupWriter.IsInCloudFolder(root, SetupWriter.CloudFolders()) ? _s.Get("setup.data.warnCloud") : "";
             _settingsExist = File.Exists(AppSettings.PathIn(root));
             _rulesExist = RulesFile.ExistsIn(root);
         }

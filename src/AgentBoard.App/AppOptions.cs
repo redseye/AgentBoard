@@ -12,8 +12,8 @@ namespace AgentBoard.App;
 /// and the test hook --self-test open|start|activate|mail (only with --dry-run): runs that action through the same code as its button,
 /// prints STATUS / COMMAND lines to stdout, takes the screenshot if asked, and exits. "open" is "Open selected" on the rows "Select
 /// all closed" ticks; "start" is "Start and open" on the first two tasks to start (only the command is shown); "activate" is the
-/// plain "Start" on them, which writes their new status even in a dry run, then shows them on Active. "mail" is a real mail fetch (it
-/// writes tasks and Mission folders under the root and spends Claude quota): use "activate" and "mail" on a scratch root only.
+/// plain "Start" on them, which writes their new status even in a dry run, then shows them on Active: use "activate" on a scratch root
+/// only. "mail" is "Fetch mail", which a dry run refuses: it only shows that nothing was fetched (no Claude call, nothing written).
 /// </summary>
 public sealed class AppOptions
 {

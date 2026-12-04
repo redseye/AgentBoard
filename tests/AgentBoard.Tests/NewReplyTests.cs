@@ -541,8 +541,9 @@ public class NewReplyTests
         Assert.Equal(["example.org", "example.com"], AppSettings.Load(root.Path).Settings.Mail.OwnSenders);
     }
 
+    // Not a dry run (that refuses Fetch mail); the runner and launcher are fakes.
     static MainViewModel Board(TempRoot root, FakeRunner? runner = null) =>
-        new(new MainViewModel.Services(root.Path, true, new TaskStore(root.Path), new ProviderRegistry([new FakeProvider(ToolIds.Claude, [])]),
+        new(new MainViewModel.Services(root.Path, false, new TaskStore(root.Path), new ProviderRegistry([new FakeProvider(ToolIds.Claude, [])]),
             new DryRunTerminalLauncher(new WindowsTerminalDescriber()), runner ?? new FakeRunner(), new PromptFiles(TestPrompts.Dir())), S) { Host = new AnsweringHost(true) };
 
     [Fact]

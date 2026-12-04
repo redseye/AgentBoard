@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Globalization;
+using System.Reflection;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using AgentBoard.Core;
@@ -244,7 +245,14 @@ public sealed partial class MainViewModel
     /// <summary>The "_about" note of a file the app creates now (it names the guide when the data folder has one).</summary>
     string? Guide => ConfigFiles.GuideIn(_svc.Root);
 
-    // ------------------------------------------------------------------ general: data folder and setup
+    // ------------------------------------------------------------------ general: version, data folder and setup
+
+    /// <summary>The version of this build (Version in Directory.Build.props), without the "+commit" the SDK appends.</summary>
+    public static string AppVersion { get; } =
+        (typeof(MainViewModel).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "").Split('+')[0];
+
+    /// <summary>The line at the end of the general section that names the version.</summary>
+    public string VersionText => _s.Format("ui.settings.general.version", AppVersion);
 
     /// <summary>Opens the data folder in the file manager (a folder only; a file is never opened).</summary>
     [RelayCommand]
@@ -275,7 +283,8 @@ public sealed partial class MainViewModel
     {
         if (Host is null || _svc.ProfileDirectory is not { } profile) { SetStatus(_s.Get("ui.settings.general.noProfile"), true); return; }
         if (await Host.PickFolderAsync(_s.Get("ui.settings.general.pickTitle"), _svc.Root) is not { } folder) return;
-        if (SetupWriter.RootProblem(folder) is { } problem) { SetStatus(_s.Get("setup.data.error." + problem), true); return; }
+        // The setup wizard's checks, a path that needs quoting included: nothing is written for a folder that is refused.
+        if (SetupWriter.ChoiceProblem(folder) is { } problem) { SetStatus(_s.Get("setup.data.error." + problem), true); return; }
         var target = SetupWriter.Normalize(folder);
         if (string.Equals(target, Path.TrimEndingDirectorySeparator(Path.GetFullPath(_svc.Root)), StringComparison.OrdinalIgnoreCase)) return;
         var (config, error) = AppConfig.Load(profile);
@@ -287,7 +296,7 @@ public sealed partial class MainViewModel
             NextDataRoot = target;
             var text = _s.Format("ui.settings.general.changed", target) + " "
                 + _s.Get(SetupWriter.HoldsData(target) ? "ui.settings.general.changedData" : "ui.settings.general.changedEmpty");
-            if (SetupWriter.NeedsQuoting(target)) text += " " + _s.Get("setup.data.warnQuoting");
+            if (SetupWriter.IsInCloudFolder(target, SetupWriter.CloudFolders())) text += " " + _s.Get("setup.data.warnCloud");
             SetStatus(text);
         }
         catch (Exception ex) { SetStatus(_s.Format("languageSaveFailed", PmJson.ShortReason(ex)), true); }

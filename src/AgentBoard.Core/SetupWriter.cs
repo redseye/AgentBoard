@@ -81,6 +81,7 @@ public static class SetupWriter
     public const string RootRelative = "relative";
     public const string RootInvalid = "invalid";
     public const string RootIsFile = "file";
+    public const string RootNeedsQuoting = "quoting";
 
     // First category problems (CategoryProblems).
     public const string CategoryName = "category-name";
@@ -90,6 +91,47 @@ public static class SetupWriter
 
     /// <summary>Documents\AgentBoard.</summary>
     public static string DefaultRoot(string documentsFolder) => Path.Combine(documentsFolder, AppIdentity.ProfileFolderName);
+
+    /// <summary>
+    /// The data folder the setup wizard suggests: Documents\AgentBoard when that path needs no quoting and is not in a
+    /// cloud-synced folder (the data folder holds mail text and attachments), else %LOCALAPPDATA%\AgentBoard on the same
+    /// terms, else AgentBoard at <paramref name="systemDriveRoot"/> (the root of the system drive, such as C:\).
+    /// </summary>
+    public static string SuggestedRoot(string documentsFolder, string localAppData, string systemDriveRoot, IEnumerable<string> cloudFolders)
+    {
+        var clouds = cloudFolders.ToList();
+        foreach (var parent in new[] { documentsFolder, localAppData })
+        {
+            if (string.IsNullOrWhiteSpace(parent) || !Path.IsPathFullyQualified(parent)) continue;
+            var candidate = DefaultRoot(parent);
+            if (RootProblem(candidate) is null && !NeedsQuoting(candidate) && !IsInCloudFolder(candidate, clouds)) return candidate;
+        }
+        return Path.Combine(systemDriveRoot, AppIdentity.ProfileFolderName);
+    }
+
+    /// <summary>The OneDrive folders this user's environment names (OneDrive, OneDriveCommercial, OneDriveConsumer).</summary>
+    public static IReadOnlyList<string> CloudFolders() =>
+        new[] { "OneDrive", "OneDriveCommercial", "OneDriveConsumer" }.Select(Environment.GetEnvironmentVariable).OfType<string>().Where(v => v.Trim().Length > 0).ToList();
+
+    /// <summary>
+    /// Whether a path is in a folder a cloud service syncs: in one of <paramref name="cloudFolders"/>, or below a folder named
+    /// OneDrive or "OneDrive - ..." (how OneDrive names its folders) when the environment does not name it.
+    /// </summary>
+    public static bool IsInCloudFolder(string path, IEnumerable<string> cloudFolders)
+    {
+        static string? Full(string p)
+        {
+            try { return Path.IsPathFullyQualified(p.Trim()) ? Path.TrimEndingDirectorySeparator(Path.GetFullPath(p.Trim())) : null; }
+            catch (Exception ex) when (ex is ArgumentException or NotSupportedException or PathTooLongException) { return null; }
+        }
+        if (Full(path) is not { } full) return false;
+        foreach (var folder in cloudFolders)
+            if (Full(folder) is { } cloud && (string.Equals(full, cloud, StringComparison.OrdinalIgnoreCase)
+                || full.StartsWith(cloud + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)))
+                return true;
+        return full.Split(Path.DirectorySeparatorChar).Any(part =>
+            string.Equals(part, "OneDrive", StringComparison.OrdinalIgnoreCase) || part.StartsWith("OneDrive - ", StringComparison.OrdinalIgnoreCase));
+    }
 
     /// <summary>Why the path cannot be the data folder (empty, relative, invalid, file), or null when it can.</summary>
     public static string? RootProblem(string? path)
@@ -111,6 +153,13 @@ public static class SetupWriter
 
     /// <summary>Start refuses a data folder that would need quoting in the pane command (see StartTaskPlanner).</summary>
     public static bool NeedsQuoting(string path) => path.IndexOfAny([' ', '"', '\'', ';']) >= 0;
+
+    /// <summary>
+    /// Why a folder cannot be chosen as the data folder (in the setup wizard or on the settings page): a <see cref="RootProblem"/>,
+    /// or "quoting" for a path with a space, a quote or a semicolon, from which no session could be started. Null when it can.
+    /// </summary>
+    public static string? ChoiceProblem(string? path) =>
+        RootProblem(path) ?? (NeedsQuoting(Normalize(path!)) ? RootNeedsQuoting : null);
 
     /// <summary>A folder holds data when it has settings.json, a rules file (either name) or a tasks folder.</summary>
     public static bool HoldsData(string folder) =>

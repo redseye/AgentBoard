@@ -362,9 +362,9 @@ public class BoardActionViewModelTests
             root.File(Path.Combine("Prompts", Path.GetFileName(f)), File.ReadAllText(f, Encoding.UTF8));
     }
 
-    // pwsh is the shell found, whatever this machine's PATH holds.
-    static MainViewModel Create(TempRoot root, ProviderRegistry providers, IHeadlessRunner runner, ITerminalLauncher terminal) =>
-        new(new MainViewModel.Services(root.Path, true, new TaskStore(root.Path), providers, terminal, runner, new PromptFiles(Path.Combine(root.Path, "Prompts")),
+    // pwsh is the shell found, whatever this machine's PATH holds. A dry run unless asked (it refuses the day-end record and Fetch mail).
+    static MainViewModel Create(TempRoot root, ProviderRegistry providers, IHeadlessRunner runner, ITerminalLauncher terminal, bool dryRun = true) =>
+        new(new MainViewModel.Services(root.Path, dryRun, new TaskStore(root.Path), providers, terminal, runner, new PromptFiles(Path.Combine(root.Path, "Prompts")),
             ShellExists: name => name == "pwsh"), Strings.Load());
 
     [Fact]
@@ -472,7 +472,7 @@ public class BoardActionViewModelTests
         root.File(@"records\claude-sessions_20261120_0815.json", """{ "recordedAt": "2026-11-20 08:15", "sessions": [] }""");
         var claude = new FakeProvider(ToolIds.Claude, [new AgentSession(ToolIds.Claude, "s-1", @"D:\work", "n", "busy", 1)]);
         var runner = new FakeRunner().Answer("""{ "sessions": [ { "n": 1, "topic": "主題A", "progress": "做到這", "next": "接著做" } ] }""");
-        var vm = Create(root, new ProviderRegistry([claude]), runner, new DryRunTerminalLauncher(new WindowsTerminalDescriber()));
+        var vm = Create(root, new ProviderRegistry([claude]), runner, new DryRunTerminalLauncher(new WindowsTerminalDescriber()), dryRun: false);
         vm.SelectedTab = MainViewModel.RecordsTab;
         Assert.Single(vm.Records);
 
@@ -505,7 +505,7 @@ public class BoardActionViewModelTests
             .Answer(Replies)
             .Answer(Search)
             .Answer(Replies);
-        var vm = Create(root, new ProviderRegistry([new FakeProvider(ToolIds.Claude, [])]), runner, new DryRunTerminalLauncher(new WindowsTerminalDescriber()));
+        var vm = Create(root, new ProviderRegistry([new FakeProvider(ToolIds.Claude, [])]), runner, new DryRunTerminalLauncher(new WindowsTerminalDescriber()), dryRun: false);
 
         await vm.FetchMailCommand.ExecuteAsync(null);
         Assert.Equal("收信完成：新增 2 筆任務，已放進「待開工」", vm.StatusText);
@@ -513,6 +513,32 @@ public class BoardActionViewModelTests
 
         await vm.FetchMailCommand.ExecuteAsync(null);
         Assert.Equal("收信完成：沒有新任務", vm.StatusText);
+    }
+
+    [Fact]
+    public async Task A_dry_run_neither_records_the_sessions_nor_fetches_mail_and_writes_nothing()
+    {
+        using var root = new TempRoot();
+        root.File(@"Prompts\summarize-prompt.md", "P");
+        root.File(@"Prompts\mail-prompt.md", "P");
+        TestRules.Write(root);
+        var claude = new FakeProvider(ToolIds.Claude, [new AgentSession(ToolIds.Claude, "s-1", @"D:\work", "n", "busy", 1)]);
+        var runner = new FakeRunner();                                       // no canned answer: a call would fail the job
+        var vm = Create(root, new ProviderRegistry([claude]), runner, new DryRunTerminalLauncher(new WindowsTerminalDescriber()));
+        string Snapshot() => string.Join("\n", Directory.EnumerateFileSystemEntries(root.Path, "*", SearchOption.AllDirectories).Order()
+            .Select(p => File.Exists(p) ? p + "|" + Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(File.ReadAllBytes(p))) : p));
+        var before = Snapshot();
+        Assert.Equal((true, true), (vm.CanSave, vm.CanMail));               // pressing them says why nothing happens, as "Open selected" shows its command
+
+        await vm.SaveCommand.ExecuteAsync(null);
+        Assert.Equal((Strings.Load().Get("saveDryRun"), false, false), (vm.StatusText, vm.StatusIsError, vm.IsBusy));
+        await vm.FetchMailCommand.ExecuteAsync(null);
+        Assert.Equal((Strings.Load().Get("mailDryRun"), false, false), (vm.StatusText, vm.StatusIsError, vm.IsBusy));
+
+        Assert.Empty(runner.Requests);
+        Assert.Equal(before, Snapshot());                                    // no record, no task, no Mission folder
+        Assert.False(Directory.Exists(Path.Combine(root.Path, "records")));
+        Assert.Contains("“Fetch mail”, “Create Mission folder” and “Save day-end record” do not run", Strings.Load(UiLanguage.English).Get("ui.banner.dryRun"));
     }
 
     [Fact]

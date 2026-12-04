@@ -312,7 +312,7 @@ public class MailServerTests
     {
         using var root = new TempRoot();
         var runner = new FakeRunner();
-        MainViewModel Create() => new(new MainViewModel.Services(root.Path, true, new TaskStore(root.Path), new ProviderRegistry([new FakeProvider(ToolIds.Claude, [])]),
+        MainViewModel Create() => new(new MainViewModel.Services(root.Path, false, new TaskStore(root.Path), new ProviderRegistry([new FakeProvider(ToolIds.Claude, [])]),
             new DryRunTerminalLauncher(new WindowsTerminalDescriber()), runner, new PromptFiles(TestPrompts.Dir())), Strings.Load());
         var vm = Create();
         await vm.FetchMailCommand.ExecuteAsync(null);

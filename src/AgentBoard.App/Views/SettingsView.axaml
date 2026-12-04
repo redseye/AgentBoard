@@ -144,6 +144,8 @@
               <Button HorizontalAlignment="Left" Content="{l:Tr setup.rerun}" Command="{Binding RunSetupCommand}"/>
             </StackPanel>
           </Border>
+          <!-- The version of this build (Directory.Build.props) -->
+          <TextBlock Classes="caption" Foreground="{DynamicResource TextTertiaryBrush}" Text="{Binding VersionText}" Margin="2,0,0,0"/>
         </StackPanel>
 
         <!-- ======================= Starting work ======================= -->

@@ -424,9 +424,53 @@ public class SetupTests
         Assert.Equal(t.S.Get("setup.data.statusNew"), vm.DataStatus);
         Assert.True(vm.CanNext);
         Assert.False(vm.HasDataWarning);
-        vm.DataRoot = Path.Combine(t.Temp.Path, "with space");
-        Assert.True(vm.HasDataWarning && vm.CanNext);                   // a warning, not a refusal
-        Assert.True(SetupWriter.NeedsQuoting(vm.DataRoot));
+        // A path the pane command would have to quote is refused up front (no session could be started from it later).
+        foreach (var name in new[] { "with space", "o'brien", "a;b" })
+        {
+            vm.DataRoot = Path.Combine(t.Temp.Path, name);
+            Assert.Equal((SetupWriter.RootNeedsQuoting, t.S.Get("setup.data.error.quoting")), (SetupWriter.ChoiceProblem(vm.DataRoot), vm.DataError));
+            Assert.False(vm.CanNext);
+            vm.NextCommand.Execute(null);
+            Assert.True(vm.IsDataStep);
+        }
+        Assert.Null(SetupWriter.RootProblem(vm.DataRoot));               // a data folder already in use with one still opens
+        // A folder OneDrive would sync is only warned about: it can be chosen.
+        vm.DataRoot = Path.Combine(t.Temp.Path, "OneDrive", "AgentBoard");
+        Assert.Equal((true, t.S.Get("setup.data.warnCloud"), true, ""), (vm.HasDataWarning, vm.DataWarning, vm.CanNext, vm.DataError));
+    }
+
+    [Fact]
+    public void The_suggested_data_folder_is_Documents_only_when_sessions_can_start_there_and_OneDrive_does_not_sync_it()
+    {
+        // Invented profiles; nothing is read from or written to these paths.
+        string Suggest(string docs, string local, string drive = @"C:\", params string[] clouds) => SetupWriter.SuggestedRoot(docs, local, drive, clouds);
+        Assert.Equal(@"C:\Users\ana\Documents\AgentBoard", Suggest(@"C:\Users\ana\Documents", @"C:\Users\ana\AppData\Local"));
+        // Documents synced by OneDrive (named by the environment, or by the folder name): the local application data folder.
+        Assert.Equal(@"C:\Users\ana\AppData\Local\AgentBoard", Suggest(@"D:\Sync\Docs", @"C:\Users\ana\AppData\Local", @"C:\", @"D:\Sync"));
+        Assert.Equal(@"C:\Users\ana\AppData\Local\AgentBoard", Suggest(@"C:\Users\ana\OneDrive\Documents", @"C:\Users\ana\AppData\Local"));
+        Assert.Equal(@"C:\Users\ana\AppData\Local\AgentBoard", Suggest(@"C:\Users\ana\OneDrive - Example Org\Documents", @"C:\Users\ana\AppData\Local"));
+        Assert.Equal(@"C:\Users\ana\AppData\Local\AgentBoard", Suggest("", @"C:\Users\ana\AppData\Local"));          // no Documents folder
+        // A profile whose path needs quoting (a space, a quote or a semicolon): the root of the system drive.
+        Assert.Equal(@"C:\AgentBoard", Suggest(@"C:\Users\Ana Lima\Documents", @"C:\Users\Ana Lima\AppData\Local"));
+        Assert.Equal(@"D:\AgentBoard", Suggest(@"C:\Users\o'brien\Documents", @"C:\Users\o'brien\AppData\Local", @"D:\"));
+        Assert.Equal(@"C:\AgentBoard", Suggest(@"C:\Users\a;b\OneDrive\Documents", @"C:\Users\a;b\AppData\Local"));
+
+        Assert.False(SetupWriter.IsInCloudFolder(@"C:\Sync2\AgentBoard", [@"C:\Sync"]));                       // a prefix is not a parent
+        Assert.True(SetupWriter.IsInCloudFolder(@"c:\sync\AgentBoard", [@"C:\Sync\"]));
+        Assert.False(SetupWriter.IsInCloudFolder(@"C:\Users\ana\OneDriveBackup\AgentBoard", []));
+        Assert.False(SetupWriter.IsInCloudFolder("relative", ["relative"]));
+    }
+
+    [Fact]
+    public void A_first_run_starts_from_the_suggested_folder_and_a_prefill_keeps_its_own()
+    {
+        using var t = new Setup();
+        var suggested = Path.Combine(t.Temp.Path, "local", AppIdentity.ProfileFolderName);
+        var services = t.Fakes.Services(t.Profile, t.Documents) with { SuggestedDataRoot = suggested };
+        Assert.Equal(suggested, new SetupViewModel(services, t.S).DataRoot);
+        var own = Path.Combine(t.Temp.Path, "mine");
+        Assert.Equal(own, new SetupViewModel(services, t.S, new SetupChoices { DataRoot = own }).DataRoot);
+        Assert.Equal(t.DefaultRoot, t.Vm().DataRoot);                    // services without a suggestion: Documents\AgentBoard
     }
 
     [Fact]

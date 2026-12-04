@@ -146,7 +146,8 @@ public class NoteEditViewModelTests
     static MainViewModel Create(TempRoot root, IHeadlessRunner? runner = null, IUiHost? host = null, Strings? strings = null, params AgentSession[] running)
     {
         var claude = new FakeProvider(ToolIds.Claude, running.ToList());
-        var services = new MainViewModel.Services(root.Path, true, new TaskStore(root.Path), new ProviderRegistry([claude]),
+        // Not a dry run (that refuses the day-end record); the runner and launcher are fakes.
+        var services = new MainViewModel.Services(root.Path, false, new TaskStore(root.Path), new ProviderRegistry([claude]),
             new DryRunTerminalLauncher(new WindowsTerminalDescriber()), runner ?? new FakeRunner(), new PromptFiles(Path.Combine(root.Path, "Prompts")));
         return new MainViewModel(services, strings ?? S) { Host = host };
     }

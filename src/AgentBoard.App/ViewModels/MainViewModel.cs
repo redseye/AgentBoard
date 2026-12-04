@@ -996,6 +996,8 @@ public sealed partial class MainViewModel : ObservableObject
     Task Save()
     {
         if (_job is not null || !ClaudeInstalled) return Task.CompletedTask;
+        // A dry run never records: the record would hold the sessions really open on this computer.
+        if (_svc.DryRun) { SetStatus(_s.Get("saveDryRun")); return Task.CompletedTask; }
         var steps = JobProgress<string>(ShowStep);
         var providers = EnabledProviders();
         var exe = ClaudeExecutable;
@@ -1018,6 +1020,8 @@ public sealed partial class MainViewModel : ObservableObject
     async Task FetchMail()
     {
         if (_job is not null || !ClaudeInstalled) return;
+        // A dry run never calls Claude Code and never writes tasks or Mission folders from real mail (not even the connector check runs).
+        if (_svc.DryRun) { SetStatus(_s.Get("mailDryRun")); return; }
         if (!await MailReadyAsync()) return;
         var progress = JobProgress<MailFetcher.Progress>(p =>
         {
@@ -1074,6 +1078,8 @@ public sealed partial class MainViewModel : ObservableObject
     async Task CreateMission(MissionView? mission)
     {
         if (_job is not null || !ClaudeInstalled || mission is not { CanCreate: true } || _svc.MissionRunner is not { } runner) return;
+        // Like the mail fetch: a dry run never calls Claude Code or writes a Mission folder.
+        if (_svc.DryRun) { SetStatus(_s.Get("missionCreateDryRun")); return; }
         if (!await MailReadyAsync()) return;
         var task = _svc.Store.Load(mission.TaskId);
         if (task?.Mail is not { ThreadId.Length: > 0 }) { SetStatus(_s.Format("missionCreateFailed", _s.Reason("unknown-task")), true); return; }

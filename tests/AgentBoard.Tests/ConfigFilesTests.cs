@@ -653,6 +653,19 @@ public class StorageClaimTests
         await refused.ChangeDataFolderCommand.ExecuteAsync(null);
         Assert.Equal(ConfigFixture.S.Get("setup.data.error.relative"), refused.StatusText);
         Assert.False(Directory.Exists(Path.Combine(t.Path, "profile2")));
+
+        // So is an existing folder whose path needs quoting: no session could be started from it.
+        var spaced = ConfigFixture.Page(old, Path.Combine(t.Path, "profile3"), new ConfigFixture.PickingHost(t.Dir("First Last")));
+        await spaced.ChangeDataFolderCommand.ExecuteAsync(null);
+        Assert.Equal((ConfigFixture.S.Get("setup.data.error.quoting"), true, (string?)null), (spaced.StatusText, spaced.StatusIsError, spaced.NextDataRoot));
+        Assert.False(Directory.Exists(Path.Combine(t.Path, "profile3")));
+
+        // A folder OneDrive would sync is taken, with the warning.
+        var synced = t.Dir("OneDrive", "data");
+        var cloud = ConfigFixture.Page(old, Path.Combine(t.Path, "profile4"), new ConfigFixture.PickingHost(synced));
+        await cloud.ChangeDataFolderCommand.ExecuteAsync(null);
+        Assert.Equal((synced, false), (cloud.NextDataRoot, cloud.StatusIsError));
+        Assert.EndsWith(" " + ConfigFixture.S.Get("setup.data.warnCloud"), cloud.StatusText);
     }
 
     [Fact]

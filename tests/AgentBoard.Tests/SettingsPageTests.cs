@@ -23,11 +23,34 @@ static class SettingsVm
     public static MainViewModel Create(TempRoot root, FakeRunner? runner = null, Func<string, bool>? shell = null,
         Func<string, string, CancellationToken, Task<ConnectorStatus>>? check = null, IUiHost? host = null)
     {
-        var vm = new MainViewModel(new MainViewModel.Services(root.Path, true, new TaskStore(root.Path), new ProviderRegistry([new FakeProvider(ToolIds.Claude, [])]),
+        // Not a dry run (that refuses Fetch mail); the runner, launcher and checks are fakes.
+        var vm = new MainViewModel(new MainViewModel.Services(root.Path, false, new TaskStore(root.Path), new ProviderRegistry([new FakeProvider(ToolIds.Claude, [])]),
             new DryRunTerminalLauncher(new WindowsTerminalDescriber()), runner ?? new FakeRunner(), new PromptFiles(TestPrompts.Dir()),
             ShellExists: shell, MailCheck: check), Strings.Load());
         vm.Host = host;
         return vm;
+    }
+}
+
+/// <summary>The version is set in one place (Directory.Build.props) and shown at the end of the settings page's general section.</summary>
+public class VersionTests
+{
+    [Fact]
+    public void The_settings_page_shows_the_version_of_the_build_without_the_commit()
+    {
+        var version = System.Xml.Linq.XDocument.Load(Path.Combine(Repo.Root, "Directory.Build.props")).Descendants("Version").Single().Value;
+        Assert.Matches(@"^\d+\.\d+\.\d+$", version);
+        var assembly = typeof(MainViewModel).Assembly;
+        var informational = System.Reflection.CustomAttributeExtensions.GetCustomAttribute<System.Reflection.AssemblyInformationalVersionAttribute>(assembly)!.InformationalVersion;
+        Assert.True(informational == version || informational.StartsWith(version + "+", StringComparison.Ordinal), informational);
+        Assert.Equal(new Version(version + ".0"), assembly.GetName().Version);
+        Assert.Equal(version + ".0", System.Diagnostics.FileVersionInfo.GetVersionInfo(assembly.Location).FileVersion);
+        Assert.Equal(version, MainViewModel.AppVersion);                           // the informational version without "+<commit>"
+
+        using var root = new TempRoot();
+        Assert.Equal("工作階段管理 版本 " + version, SettingsVm.Create(root).VersionText);
+        Assert.Equal("AgentBoard version " + version, Strings.Load(UiLanguage.English).Format("ui.settings.general.version", MainViewModel.AppVersion));
+        Assert.Contains("Text=\"{Binding VersionText}\"", File.ReadAllText(Path.Combine(Repo.App, "Views", "SettingsView.axaml")));
     }
 }
 

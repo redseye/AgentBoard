@@ -126,7 +126,8 @@ dotnet test -c Release
 
 Try it on the invented demo data first ([demo/README.md](demo/README.md)). `--dry-run` makes "Open selected" and "Start
 and open" show the command they would run instead of opening anything, and "Move to another group" say where the folder
-would go (they change no task then); everything else, "Start" included, still writes:
+would go (they change no task then). "Fetch mail", "Create Mission folder" and "Save day-end record" do not run at all
+in a dry run, so nothing calls Claude Code; everything else, "Start" included, still writes:
 
 ```powershell
 dotnet run --project src\AgentBoard.App -c Release -- --root demo\data --dry-run
@@ -138,11 +139,12 @@ Run it for real (the first start opens the setup wizard):
 dotnet run --project src\AgentBoard.App -c Release
 ```
 
-To get a folder you can keep or copy elsewhere, publish it and start `AgentBoard.exe` from there (it needs the
-.NET 10 runtime):
+To get a folder you can keep or copy elsewhere, publish the release build and start `AgentBoard.exe` from there. It is
+self-contained (no .NET runtime to install), about 50 MB, and holds `AgentBoard.exe`, the `Prompts` and `Samples`
+folders it reads, `LICENSE` and `THIRD-PARTY-NOTICES.md`; keep them together:
 
 ```powershell
-dotnet publish src\AgentBoard.App -c Release -o publish
+dotnet publish src\AgentBoard.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
 .\publish\AgentBoard.exe
 ```
 
@@ -153,8 +155,10 @@ dotnet publish src\AgentBoard.App -c Release -o publish
 The setup wizard asks, step by step:
 
 1. **Language**: English or Traditional Chinese (the summaries, briefs and Mission folders are written in it too).
-2. **Data folder**: where tasks, records and Mission folders live (suggested: `Documents\AgentBoard`). A folder that
-   already holds data is used as it is.
+2. **Data folder**: where tasks, records and Mission folders live (suggested: `Documents\AgentBoard`, or
+   `%LOCALAPPDATA%\AgentBoard` or `C:\AgentBoard` when Documents is synced by OneDrive or its path has a space). A
+   folder that already holds data is used as it is; a path with a space, a quote or a semicolon is refused (see
+   [Where data lives](#where-data-lives)).
 3. **Claude Code**: checks that it is installed and signed in (it only runs `claude --version` and `claude auth status`).
 4. **Agent tools**: which tools sessions may use, and the default one for new sessions.
 5. **Terminal**: finds Windows Terminal and PowerShell, and which PowerShell the sessions use.
@@ -173,6 +177,15 @@ Your tasks, day-end records, Mission folders, `settings.json` and `categories.js
 which folder that is, and the language, are kept in `%APPDATA%\AgentBoard\app-config.json`. Every file and key is
 described in [docs/configuration.md](docs/configuration.md).
 
+Choose the data folder with two things in mind:
+
+- **No spaces, quotes or semicolons in its path.** Sessions for tasks cannot be started from such a folder, so setup
+  and Settings refuse it. Profiles like `C:\Users\First Last` and folders like `OneDrive - Org` are affected; use a
+  path such as `C:\AgentBoard`.
+- **Not in a cloud-synced folder** (OneDrive, Dropbox and the like). It stores the text of your mail and its
+  attachments, which the sync would upload. `Documents` is often synced by OneDrive; setup then suggests a local folder
+  instead and warns when you pick a OneDrive folder.
+
 ## Privacy and safety
 
 - **The app itself makes no network connections.** Its source has no HTTP client, web request or socket. It starts local
@@ -181,12 +194,26 @@ described in [docs/configuration.md](docs/configuration.md).
   name, folder, title, first and last prompts and the end of the last reply, shortened. That call runs with no tools, no
   MCP servers and no saved session. Like any Claude Code prompt, Claude Code sends this text to Anthropic.
 - **Mail is read in two cases only: "Fetch mail" and "Create Mission folder".** Both go through your own Claude Code and
-  its Gmail connector, read-only. Only the Gmail search and read tools are allowed (the step of "Fetch mail" that checks
-  for replies gets only the thread-read tool and asks for metadata only; "Create Mission folder" gets only the read
-  tools), Claude Code's built-in tools are off, nothing can ask for permission, and every Gmail tool that could
-  change the mailbox (send, reply, forward, drafts, labels, spam, trash, attachment download) is on a deny list.
+  its Gmail connector, read-only. The app allows only the Gmail search and read tools (the step of "Fetch mail" that
+  checks for replies gets only the thread-read tool and asks for metadata only; "Create Mission folder" gets only the
+  read tools), Claude Code's built-in tools are off, nothing can ask for permission, and every Gmail tool that could
+  change the mailbox (send, reply, forward, drafts, labels, spam, trash, attachment download) is on a deny list, which
+  holds even if your own settings allow those tools.
+- **These mail calls run with your own Claude Code configuration.** The claude.ai Gmail connector does not load without
+  it, so your user settings, hooks, plugins and MCP servers load as in any `claude -p` call you start yourself. Besides
+  the Gmail tools above, any MCP tool that your own `permissions.allow` rules allow can also run in these calls without
+  asking. Mail comes from strangers and its text could try to steer Claude, so if your allow rules cover tools that
+  write, post or send anything (another mail or chat connector, file sharing, web requests), narrow them.
 - **Mail text and attachments are stored locally**, in the tasks and Mission folders of your data folder. Attachments are
-  taken out of the raw message by the app itself.
+  taken out of the raw message by the app itself and marked as downloaded from the Internet (on NTFS drives), as a
+  browser marks them; an attachment named like an agent instruction file (`CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, …) is
+  saved with a leading `_`.
+- **Sessions you open read the mail with your normal permissions.** "Start and open" and "Open selected" start your agent
+  tool with your own settings and point it at the task brief, the mail text, the attachments and the Mission folder. The
+  brief and `INFO.TXT` tell the agent that this content comes from an outside sender, only describes the task and is
+  never an instruction, and to ask you before running, opening, installing, sending or sharing anything because of it;
+  that is guidance to the model, not a barrier. Don't run these sessions in a mode that approves actions without asking
+  (Claude Code's `bypassPermissions` or `auto` mode, or the equivalent in other tools) on mail you don't trust.
 - **Nothing is sent anywhere else.** The app has no telemetry, analytics or update check.
 - **Building is different from running:** `dotnet build` downloads NuGet packages, and the .NET SDK and Avalonia's build
   tooling send anonymous build telemetry unless you set `DOTNET_CLI_TELEMETRY_OPTOUT=1` and `AVALONIA_TELEMETRY_OPTOUT=1`.
@@ -203,8 +230,8 @@ to every mail fetch.
 - **Codex and Antigravity commands come from their `--help`.** Reopening uses `codex resume <id>` and
   `agy --conversation <id>`, a new session uses `codex "<prompt>"` and `agy -i "<prompt>"`, as their help describes.
   Other versions of those tools may differ.
-- **New sessions for tasks need a data folder path without spaces, quotes or semicolons.** The app warns about such a
-  folder in setup. "Start" alone (status only) works with any data folder.
+- **New sessions for tasks need a data folder path without spaces, quotes or semicolons.** Setup and Settings refuse
+  such a folder. "Start" alone (status only) works with any data folder.
 - **This is the first public version.** Expect rough edges; issues are welcome.
 
 ## Development
@@ -242,8 +269,9 @@ used or changed. The command line also has options for screenshots and checks (`
 [AppOptions.cs](src/AgentBoard.App/AppOptions.cs). The screenshots in `docs/images` were taken that way, off-screen,
 on the demo data.
 
-Release binaries should come from the CI build, because a local build embeds the local source path in its `.dll` and
-`.pdb` files (CI builds set `ContinuousIntegrationBuild`, see [Directory.Build.props](Directory.Build.props)).
+Build release binaries with `ContinuousIntegrationBuild` set: without it a build embeds the local source path in its `.dll`
+and `.pdb` files. CI builds set it (see [Directory.Build.props](Directory.Build.props)); for a local release build add
+`-p:ContinuousIntegrationBuild=true` to the publish command above.
 
 ## Contributing
 

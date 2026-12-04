@@ -59,6 +59,7 @@
   "saveDone_one": "Day-end record saved: 1 session recorded; see “Day-end records” on the left",
   "saveSummaryFailed": "The summary failed, but the session list was recorded ({0}); see “Day-end records” on the left",
   "saveFailed": "Day-end record failed: {0}",
+  "saveDryRun": "Dry run: “Save day-end record” does not run. It would record the sessions open on this computer and have Claude Code summarise them; nothing was recorded.",
   "saveSkipped": "; tools not recorded: {0}",
   "saveWarnings": "; read problems: {0}",
   "saveKeptManual": "; {0} tasks kept the text you wrote",
@@ -73,6 +74,7 @@
   "mailDone": "Mail fetched: {0} new tasks, now under “To start”",
   "mailDone_one": "Mail fetched: 1 new task, now under “To start”",
   "mailNone": "Mail fetched: no new tasks",
+  "mailDryRun": "Dry run: “Fetch mail” does not run. It would have Claude Code search your Gmail and write tasks and Mission folders into this data folder; nothing was fetched or written.",
   "mailNotSetUp": "Mail is not set up yet: enter a Gmail search under Settings → Mail",
   "mailServerInvalid": "No mail fetched: the mail.server name “{0}” in settings.json cannot be turned into tool names; use the name of the Gmail connector",
   "ticketPatternInvalid": "ticketPattern in settings.json is not a valid regular expression, so tickets are not detected for now: {0}",
@@ -90,6 +92,7 @@
   "missionNotSaved_one": "; 1 attachment was not saved (INFO.TXT says why)",
   "missionRunningSession": ". The open session was started without access to this folder; if it should read it, tell it the path: {0}",
   "missionCreateFailed": "Creating the Mission folder failed: {0}",
+  "missionCreateDryRun": "Dry run: “Create Mission folder” does not run. It would have Claude Code read the mail and write the folder into this data folder; nothing was created.",
   "missionMoved": "Moved the Mission folder of “{0}” to the group “{1}”: {2}",
   "missionMovedCwd": "; its working folder is now {0}",
   "missionMoveDryRun": "Dry run: would move the Mission folder of “{0}” to the group “{1}”: {2} (nothing was moved and no task was changed)",
@@ -319,7 +322,7 @@
       "settings": "Settings"
     },
     "banner": {
-      "dryRun": "Dry run: only opening terminals and moving Mission folders are simulated. “Open selected” and “Start and open” only show the command they would run, open no window and change no task; “Move to another group” only says how it would move the folder. Everything else (Start, Mark done, Waiting, Got it, Delete, Restore, Add task, Fetch mail, Create Mission folder, Save day-end record, Save settings) still runs and writes data."
+      "dryRun": "Dry run: “Open selected” and “Start and open” only show the command they would run, open no window and change no task; “Move to another group” only says how it would move the folder; “Fetch mail”, “Create Mission folder” and “Save day-end record” do not run (they would call Claude Code). Everything else (Start, Mark done, Waiting, Got it, Delete, Restore, Add task, Save settings) still runs and writes data."
     },
     "active": {
       "title": "Active",
@@ -452,7 +455,8 @@
         "pickTitle": "Choose the data folder",
         "changed": "Data folder changed to {0}; it applies at the next start.",
         "changedData": "That folder already holds data, so it is used as it is. Nothing was moved or deleted.",
-        "changedEmpty": "That folder holds no data yet, so the app starts there with the default options. Nothing was moved or deleted: move the files there yourself while the app is closed."
+        "changedEmpty": "That folder holds no data yet, so the app starts there with the default options. Nothing was moved or deleted: move the files there yourself while the app is closed.",
+        "version": "AgentBoard version {0}"
       },
       "file": {
         "general": "Language and data folder are saved for this Windows account, in {0}",
@@ -638,12 +642,13 @@
       "statusNew": "This folder does not exist yet; Finish creates it.",
       "statusEmpty": "This folder exists. Finish adds what is missing to it.",
       "statusData": "This folder already holds data (settings.json, a categories file or a tasks folder), so it is used as it is. Existing files are kept, never overwritten.",
-      "warnQuoting": "This path contains a space, a quote or a semicolon. New sessions for tasks cannot be opened from such a data folder; choose a path without them if you can.",
+      "warnCloud": "This folder looks like it is in OneDrive. The data folder holds mail text and attachments, which OneDrive would upload; a folder that is not synced, such as C:\\AgentBoard, is safer.",
       "error": {
         "empty": "Enter a folder",
         "relative": "Enter a full path that starts with a drive, such as D:\\AgentBoard",
         "invalid": "This path contains characters a folder name cannot have",
-        "file": "This is a file, not a folder; choose another path"
+        "file": "This is a file, not a folder; choose another path",
+        "quoting": "This path contains a space, a quote or a semicolon, and sessions for tasks cannot be started from such a data folder. Choose a path without them, such as C:\\AgentBoard"
       }
     },
     "claude": {

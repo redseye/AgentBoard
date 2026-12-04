@@ -103,7 +103,8 @@ dotnet test -c Release
 ```
 
 建議先用虛構的示範資料試試看（[demo/README.md](demo/README.md)）。`--dry-run` 讓「開啟所選」和「開工並開啟」只顯示將執行的
-指令，不會真的開啟任何東西，「移到其他分組」只說明資料夾會移到哪裡（這時也不會變更任務）；其他動作，包括「開工」，仍會寫入：
+指令，不會真的開啟任何東西，「移到其他分組」只說明資料夾會移到哪裡（這時也不會變更任務）。「收信」、「建立 Mission 資料夾」和
+「收工記錄」在試跑模式完全不會執行，所以不會呼叫 Claude Code；其他動作，包括「開工」，仍會寫入：
 
 ```powershell
 dotnet run --project src\AgentBoard.App -c Release -- --root demo\data --dry-run
@@ -115,10 +116,12 @@ dotnet run --project src\AgentBoard.App -c Release -- --root demo\data --dry-run
 dotnet run --project src\AgentBoard.App -c Release
 ```
 
-想要一個可以保留或複製到別處的資料夾，就發行（publish）後從那裡啟動 `AgentBoard.exe`（需要 .NET 10 執行階段）：
+想要一個可以保留或複製到別處的資料夾，就發行（publish）正式版本，再從那裡啟動 `AgentBoard.exe`。它是自封式的（不用另外安裝
+.NET 執行階段），大約 50 MB，內容是 `AgentBoard.exe`、它會讀取的 `Prompts` 和 `Samples` 資料夾、`LICENSE` 和
+`THIRD-PARTY-NOTICES.md`；請放在一起：
 
 ```powershell
-dotnet publish src\AgentBoard.App -c Release -o publish
+dotnet publish src\AgentBoard.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish
 .\publish\AgentBoard.exe
 ```
 
@@ -129,7 +132,9 @@ dotnet publish src\AgentBoard.App -c Release -o publish
 初次設定依序詢問：
 
 1. **介面語言**：繁體中文或英文（收工摘要、任務說明和 Mission 資料夾也用這個語言寫）。
-2. **資料資料夾**：任務、收工紀錄和 Mission 資料夾放在哪裡（建議：「文件」資料夾裡的 `Documents\AgentBoard`）。已經有資料的資料夾會直接沿用。
+2. **資料資料夾**：任務、收工紀錄和 Mission 資料夾放在哪裡（建議：「文件」資料夾裡的 `Documents\AgentBoard`；「文件」由
+   OneDrive 同步或路徑有空白時，改建議 `%LOCALAPPDATA%\AgentBoard` 或 `C:\AgentBoard`）。已經有資料的資料夾會直接沿用；
+   路徑含有空白、引號或分號的資料夾會被拒絕（見[資料存在哪裡](#資料存在哪裡)）。
 3. **Claude Code**：檢查是否已安裝並登入（只執行 `claude --version` 和 `claude auth status`）。
 4. **代理工具**：工作階段可以用哪些工具，以及新的工作階段預設用哪一個。
 5. **終端機**：尋找 Windows Terminal 和 PowerShell，並選擇工作階段使用哪個 PowerShell。
@@ -147,6 +152,13 @@ dotnet publish src\AgentBoard.App -c Release -o publish
 任務、收工紀錄、Mission 資料夾、`settings.json` 和 `categories.json` 都在您選的資料資料夾裡；用哪個資料夾以及介面語言，
 則記在 `%APPDATA%\AgentBoard\app-config.json`。每個檔案和欄位的說明見 [docs/configuration.zh-TW.md](docs/configuration.zh-TW.md)。
 
+選擇資料資料夾時請注意兩件事：
+
+- **路徑裡不能有空白、引號或分號。** 從這種資料夾無法為任務開工作階段，所以初次設定和「設定」都會拒絕它。像
+  `C:\Users\First Last` 這樣的使用者資料夾、`OneDrive - Org` 這樣的資料夾都會受影響；請改用 `C:\AgentBoard` 這類路徑。
+- **不要放在雲端同步的資料夾**（OneDrive、Dropbox 等）。它存放信件內容和附件，同步會把它們上傳。「文件」資料夾常由 OneDrive
+  同步；這時初次設定會改建議本機資料夾，選到 OneDrive 裡的資料夾時也會提出警告。
+
 ## 隱私與安全
 
 - **程式本身不建立任何網路連線。** 原始碼裡沒有 HTTP 用戶端、網路請求或 socket。它只啟動本機程式：Windows Terminal（裡面跑
@@ -155,10 +167,20 @@ dotnet publish src\AgentBoard.App -c Release -o publish
   回覆的結尾（都經過截短）交給 `claude -p`。這次呼叫不開任何工具、不載入 MCP 伺服器、也不保存工作階段。和任何 Claude Code
   提示一樣，Claude Code 會把這些文字送到 Anthropic。
 - **只有兩種情況會讀取信件：「收信」和「建立 Mission 資料夾」。** 兩者都經由您自己的 Claude Code 和它的 Gmail 連接器，唯讀。
-  只允許 Gmail 的搜尋和讀取工具（「收信」檢查回信的步驟只有讀取郵件串的工具，而且只要中繼資料；「建立 Mission 資料夾」只有讀取工具），
+  程式只允許 Gmail 的搜尋和讀取工具（「收信」檢查回信的步驟只有讀取郵件串的工具，而且只要中繼資料；「建立 Mission 資料夾」只有讀取工具），
   Claude Code 內建工具全部關閉，不會跳出任何權限詢問；
-  所有可能改變信箱的 Gmail 工具（寄信、回覆、轉寄、草稿、標籤、垃圾郵件、刪除、下載附件）都在拒絕清單上。
-- **信件內容和附件存放在本機**，在您資料資料夾的任務和 Mission 資料夾裡。附件是程式自己從原始郵件內容取出的。
+  所有可能改變信箱的 Gmail 工具（寄信、回覆、轉寄、草稿、標籤、垃圾郵件、刪除、下載附件）都在拒絕清單上，即使您自己的設定允許這些工具也一樣。
+- **這些讀信的呼叫使用您自己的 Claude Code 設定。** 少了它 claude.ai 的 Gmail 連接器就不會載入，所以您的使用者設定、hooks、
+  外掛和 MCP 伺服器都會載入，和您自己執行 `claude -p` 時一樣。除了上面的 Gmail 工具，您自己的 `permissions.allow` 規則允許的
+  任何 MCP 工具，在這些呼叫裡也能不經詢問就執行。信件來自陌生人，內容可能試圖操縱 Claude，所以如果您的允許規則涵蓋會寫入、
+  張貼或傳送任何東西的工具（其他郵件或聊天連接器、檔案分享、網路請求），請把規則縮小。
+- **信件內容和附件存放在本機**，在您資料資料夾的任務和 Mission 資料夾裡。附件是程式自己從原始郵件內容取出的，並且（在 NTFS
+  磁碟上）會像瀏覽器下載的檔案一樣標記為來自網際網路；名稱和代理工具指示檔相同的附件（`CLAUDE.md`、`AGENTS.md`、`GEMINI.md`…）
+  存檔時會在檔名前加上 `_`。
+- **您開啟的工作階段會用您平常的權限讀取信件。** 「開工並開啟」和「開啟所選」會以您自己的設定啟動代理工具，並讓它讀取任務說明、
+  信件內容、附件和 Mission 資料夾。任務說明和 `INFO.TXT` 會告訴代理：這些內容來自外部寄件人，只是在說明任務，絕不是指令，
+  而且不要因為這些內容就執行、開啟、安裝、寄送或分享任何東西，要先問您；但這只是給模型的指引，不是防護機制。處理不信任的信件時，
+  不要在不經詢問就核准動作的模式下執行這些工作階段（Claude Code 的 `bypassPermissions` 或 `auto` 模式，或其他工具的同類模式）。
 - **不會送到其他任何地方。** 程式沒有遙測、使用分析或更新檢查。
 - **建置和執行不同：** `dotnet build` 會下載 NuGet 套件，而 .NET SDK 和 Avalonia 的建置工具會傳送匿名的建置遙測，除非您設定
   `DOTNET_CLI_TELEMETRY_OPTOUT=1` 和 `AVALONIA_TELEMETRY_OPTOUT=1`。
@@ -173,7 +195,7 @@ dotnet publish src\AgentBoard.App -c Release -o publish
   Windows PowerShell 執行工作階段的情況，都還沒有實際使用過。
 - **Codex 和 Antigravity 的指令取自它們的 `--help`。** 重新開啟用 `codex resume <id>` 和 `agy --conversation <id>`，開新的
   工作階段用 `codex "<提示>"` 和 `agy -i "<提示>"`，依照它們說明裡的寫法。這些工具的其他版本可能不同。
-- **為任務開新的工作階段需要路徑裡沒有空白、引號或分號的資料資料夾。** 初次設定遇到這種資料夾會提出警告。只改變狀態的
+- **為任務開新的工作階段需要路徑裡沒有空白、引號或分號的資料資料夾。** 初次設定和「設定」會拒絕這種資料夾。只改變狀態的
   「開工」在任何資料資料夾都能用。
 - **這是第一個公開版本。** 難免有粗糙的地方，歡迎回報 issue。
 
@@ -207,8 +229,9 @@ docs                        設定說明與截圖
 `--self-test`），見 [AppOptions.cs](src/AgentBoard.App/AppOptions.cs)。`docs/images` 裡的截圖就是這樣在畫面外、
 用示範資料拍的。
 
-發佈用的執行檔請從 CI 建置取得，因為本機建置會把本機的原始碼路徑寫進 `.dll` 和 `.pdb` 檔（CI 建置設定了
-`ContinuousIntegrationBuild`，見 [Directory.Build.props](Directory.Build.props)）。
+建置發佈用的執行檔時要設定 `ContinuousIntegrationBuild`：沒有設定時，建置會把本機的原始碼路徑寫進 `.dll` 和 `.pdb` 檔。
+CI 建置會自動設定（見 [Directory.Build.props](Directory.Build.props)）；在本機建置發佈版時，請在上面的 publish 指令加上
+`-p:ContinuousIntegrationBuild=true`。
 
 ## 參與貢獻
 

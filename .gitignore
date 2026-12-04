@@ -38,11 +38,14 @@ ABOUT-THIS-FOLDER.txt
 repo-config.json
 categories.json
 settings.json
-# ... except the invented demo data folder.
+# ... except the invented demo data folder. Its day-end records are named one by one, so that a record saved on the
+# demo without --dry-run (it would list the sessions really open on this computer) stays out of git.
 !/demo/data/Mission/*/
 !/demo/data/tasks/*.json
-!/demo/data/records/claude-sessions_*
-!/demo/data/records/*.notes.json
+!/demo/data/records/claude-sessions_20261119_1830.json
+!/demo/data/records/claude-sessions_20261119_1830.notes.json
+!/demo/data/records/claude-sessions_20261120_1845.json
+!/demo/data/records/claude-sessions_20261120_1845.notes.json
 !/demo/data/categories.json
 !/demo/data/settings.json
 
