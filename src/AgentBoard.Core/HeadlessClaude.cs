@@ -121,9 +121,9 @@ public static class HeadlessArgs
     ];
 
     /// <summary>
-    /// The Mission call: as <see cref="Mail"/> (same configuration and denied list, download included), reading the thread
-    /// and each message with attachments in RAW form; stream-json so the tool results (the RAW messages) reach the app, not
-    /// only the answer.
+    /// The Mission call (and the one that adds new replies to a Mission folder): as <see cref="Mail"/> (same configuration
+    /// and denied list, download included), reading the threads and each message with attachments in RAW form; stream-json
+    /// so the tool results (the RAW messages) reach the app, not only the answer.
     /// </summary>
     public static IReadOnlyList<string> Mission(string schema, GmailTools tools) =>
     [

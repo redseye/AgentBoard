@@ -98,8 +98,8 @@ public static class MissionMover
         return full.StartsWith(folder + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase) ? full[folder.Length..] : null;
     }
 
-    /// <summary>The INFO.TXT layouts to look for the site line with: this run's, then every language's next to it.</summary>
-    static IEnumerable<string> LayoutFiles(PromptFiles prompts) =>
+    /// <summary>The INFO.TXT layouts a file may have been written with (to look for its site line or its messages): this run's, then every language's next to it.</summary>
+    internal static IEnumerable<string> LayoutFiles(PromptFiles prompts) =>
         UiLanguage.Supported.Select(l => Path.Combine(Path.GetDirectoryName(prompts.Directory) ?? "", l, Path.GetFileName(prompts.MissionInfo)))
             .Prepend(prompts.MissionInfo).Distinct(StringComparer.OrdinalIgnoreCase).Where(File.Exists);
 }

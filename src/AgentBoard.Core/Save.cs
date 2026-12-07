@@ -234,6 +234,7 @@ public sealed record PromptFiles(string Directory)
     public string BriefManual => Path.Combine(Directory, "brief-template-manual.md");
     public string Mission => Path.Combine(Directory, "mission-prompt.md");
     public string MissionInfo => Path.Combine(Directory, "mission-info.json");
+    public string MissionReplies => Path.Combine(Directory, "mission-replies-prompt.md");
     public string SpecTemplate => Path.Combine(Directory, "TASK_SPEC_TEMPLATE.md");
 
     /// <summary>The template of the guide the setup wizard writes into a new data folder.</summary>

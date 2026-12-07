@@ -105,12 +105,12 @@ public class LanguageResourceTests
 public class PromptLanguageTests
 {
     // SHA-256 of the zh-TW files that are not templates; they must stay byte-identical.
-    // (The three *-prompt.md files are templates; PromptTemplateTests covers how they render.)
+    // (The four *-prompt.md files are templates; PromptTemplateTests covers how they render.)
     static readonly Dictionary<string, string> FrozenFiles = new()
     {
         ["brief-template-manual.md"] = "3195520E1F84C3717E96499F2274F13D67305E80BF80A4446BD48841338B5324",
         ["brief-template.md"] = "F8CA652DD3049D70DBD8373F0E9D166CF5A657FB4DD16C12AEB68536024FA0EE",
-        ["mission-info.json"] = "01374C5EEF6EC5CF9C01DD006AF5B56D0BAACB0B83E78FD69809F096FE515EF4",
+        ["mission-info.json"] = "575D13DC9BB17B8B03F7CECE78E1EA8D5D58E8029ADA2EE02D5D487D1F3CE7C9",
         ["TASK_SPEC_TEMPLATE.md"] = "3665165C69DCADA76D3005599555F9E2155C2EB48AB91406ED9FEE4D23472818",
     };
 
@@ -132,8 +132,8 @@ public class PromptLanguageTests
         var zh = Directory.GetFiles(TestPrompts.Dir()).ToDictionary(f => Path.GetFileName(f)!, f => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f))));
         Assert.Equal(FrozenFiles.OrderBy(p => p.Key), zh.Where(p => FrozenFiles.ContainsKey(p.Key)).OrderBy(p => p.Key));
         // folder-guide.txt is the template of the data folder guide.
-        Assert.Equal(["brief-template-manual.md", "brief-template.md", "folder-guide.txt", "mail-prompt.md", "mission-info.json", "mission-prompt.md", "prompt-format.json",
-            "summarize-prompt.md", "TASK_SPEC_TEMPLATE.md"], zh.Keys.Order(StringComparer.OrdinalIgnoreCase));
+        Assert.Equal(["brief-template-manual.md", "brief-template.md", "folder-guide.txt", "mail-prompt.md", "mission-info.json", "mission-prompt.md",
+            "mission-replies-prompt.md", "prompt-format.json", "summarize-prompt.md", "TASK_SPEC_TEMPLATE.md"], zh.Keys.Order(StringComparer.OrdinalIgnoreCase));
         Assert.Equal(zh.Keys.Order(), Directory.GetFiles(TestPrompts.Dir("en")).Select(f => Path.GetFileName(f)!).Order());
         // The sources too (the test copies could be stale).
         foreach (var (name, hash) in FrozenFiles)

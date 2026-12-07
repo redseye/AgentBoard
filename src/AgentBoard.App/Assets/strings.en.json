@@ -115,6 +115,15 @@
   "waitingOn": "Marked “{0}” as waiting",
   "waitingOff": "“{0}” is no longer waiting",
   "newReplyCleared": "Cleared the new reply on “{0}”",
+  "newReplyRunning": "Adding the new replies to the Mission folder…",
+  "newReplyAdding": "Adding the new replies of “{0}” to its Mission folder (one Claude call, about half a minute to a minute)…",
+  "newReplyAdded": "Cleared the new reply on “{1}” and added {0} messages to its Mission folder",
+  "newReplyAdded_one": "Cleared the new reply on “{1}” and added 1 message to its Mission folder",
+  "newReplyFiles": " ({0} attachments)",
+  "newReplyFiles_one": " (1 attachment)",
+  "newReplyNothingNew": "Cleared the new reply on “{0}”; its Mission folder already held every message of its mail",
+  "newReplyFailed": "The new replies were not added to the Mission folder, so the new reply stays: {0}",
+  "newReplyDryRun": "Dry run: “Got it” on a task with a Mission folder does not run. It would have Claude Code read the task's mail and add the new messages to the Mission folder; nothing was changed.",
   "needSelection": "Select a task in the list first",
   "browseTitle": "Choose a working folder",
   "browseTitleFor": "Choose a working folder for “{0}”",
@@ -252,7 +261,9 @@
     "mission-move-no-folder": "this task has no Mission folder",
     "mission-move-bad-group": "a group name may only use letters, digits, _ and - (at most 40) and may not hold a ticket number",
     "mission-move-same-group": "it is already in this group",
-    "mission-move-session": "this task's session works in this Mission folder; after the move that session could not be reopened"
+    "mission-move-session": "this task's session works in this Mission folder; after the move that session could not be reopened",
+    "mission-no-info": "INFO.TXT in the Mission folder is missing or is not UTF-8 text",
+    "mission-replies-partial": "what was already written could not all be taken back, so INFO.TXT or the Mission folder may hold part of the new mail"
   },
   "ui": {
     "mailBlock": {
@@ -298,6 +309,7 @@
       "newReply": "New reply",
       "newReplyAt": "New reply, found {0}",
       "gotIt": "Got it",
+      "gotItTip": "Clears the new reply. For a task with a Mission folder it first adds the new messages and their attachments to that folder (INFO.TXT): one Claude call, about half a minute to a minute",
       "searchPlaceholder": "Search subject, ticket, category, brand",
       "noMatch": "No matching tasks"
     },
@@ -322,7 +334,7 @@
       "settings": "Settings"
     },
     "banner": {
-      "dryRun": "Dry run: “Open selected” and “Start and open” only show the command they would run, open no window and change no task; “Move to another group” only says how it would move the folder; “Fetch mail”, “Create Mission folder” and “Save day-end record” do not run (they would call Claude Code). Everything else (Start, Mark done, Waiting, Got it, Delete, Restore, Add task, Save settings) still runs and writes data."
+      "dryRun": "Dry run: “Open selected” and “Start and open” only show the command they would run, open no window and change no task; “Move to another group” only says how it would move the folder; “Fetch mail”, “Create Mission folder”, “Got it” on a task with a Mission folder and “Save day-end record” do not run (they would call Claude Code). Everything else (Start, Mark done, Waiting, Got it on a task without one, Delete, Restore, Add task, Save settings) still runs and writes data."
     },
     "active": {
       "title": "Active",

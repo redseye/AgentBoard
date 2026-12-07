@@ -414,7 +414,7 @@ public class MissionBuilderTests
 
     internal static HeadlessTranscript Run(string threadId, string? site, string? spec, params ToolCall[] more) =>
         new(new JsonObject { ["site"] = site, ["spec"] = spec },
-            [new ToolCall(GmailTools.Default.Read, new JsonObject { ["threadId"] = threadId }, Thread(threadId, ("m1", "原文內容", ["image001.png", "規格.pdf"]), ("m2", "第二封", ["image001.png"])), false), .. more]);
+            [new ToolCall(GmailTools.Default.Read, new JsonObject { ["threadId"] = threadId, ["messageFormat"] = "PLAIN_TEXT" }, Thread(threadId, ("m1", "原文內容", ["image001.png", "規格.pdf"]), ("m2", "第二封", ["image001.png"])), false), .. more]);
 
     internal static ToolCall RawCall(string messageId, string message) =>
         new(GmailTools.Default.Message, new JsonObject { ["messageId"] = messageId, ["messageFormat"] = "RAW" }, Raw(messageId, message), false);
@@ -539,6 +539,26 @@ public class MissionBuilderTests
         Assert.Contains("# MY OWN TEMPLATE", runner.Requests[0].Stdin);
         Assert.DoesNotContain("## 驗收條件", runner.Requests[0].Stdin);
         Assert.Equal(prompts.SpecTemplate, prompts.SpecTemplateFor(Path.Combine(root.Path, "nope")));
+    }
+
+    [Theory]
+    [InlineData(null, true)]                                  // left out: Gmail reads PLAIN_TEXT
+    [InlineData("message_format_unspecified", true)]
+    [InlineData("FULL_CONTENT", true)]
+    [InlineData("MINIMAL", false)]                             // no text in these two
+    [InlineData("METADATA_ONLY", false)]
+    public async Task Only_a_thread_read_in_a_format_with_the_text_counts(string? format, bool counts)
+    {
+        var (root, store, task, prompts) = Setup();
+        using var _ = root;
+        var run = Run("th1", "BATCH", "S");
+        var input = new JsonObject { ["threadId"] = "th1" };
+        if (format is not null) input["messageFormat"] = format;
+        var runner = new FakeTranscriptRunner(_ => run with { Calls = [run.Calls[0] with { Input = input }, .. run.Calls.Skip(1)] });
+
+        var outcome = await new MissionBuilder(runner).BuildAsync(store, task, prompts, "claude", Now, CancellationToken.None);
+
+        Assert.Equal(counts ? null : MissionBuilder.NoThread, outcome.Failure);
     }
 
     [Fact]
@@ -915,10 +935,11 @@ public class MissionCreateTests
         Assert.Equal((@"已建立「任務 QA00000731」的 Mission 資料夾：Mission\WEB_ACM\PRO1（附件 4 個）", false, false), (vm.StatusText, vm.StatusIsError, vm.IsBusy));
         Assert.Single(missions.Requests);
 
-        // Only site, mission and the store's timestamp changed; the session is the same, byte for byte.
+        // Only site, mission, the messages INFO.TXT holds and the store's timestamp changed; the session is the same, byte for byte.
         var after = File.ReadAllText(file);
         Assert.Equal(Session(before), Session(after));
-        Assert.Equal(Without(before, "updatedAt"), Without(after, "updatedAt", "site", "mission"));
+        Assert.Equal(Without(before, "updatedAt"), Without(after, "updatedAt", "site", "mission", "missionMessages"));
+        Assert.Equal(["m1", "m2"], store.Load("QA00000731")!.MissionMessages);
         Assert.Equal(("active", "WEB_ACM", @"Mission\WEB_ACM\PRO1"), (store.Load("QA00000731")!.Status, store.Load("QA00000731")!.Site, store.Load("QA00000731")!.Mission));
         Assert.Equal("Created the Mission folder for “x”: p (1 attachment)", Strings.Load(UiLanguage.English).Count("missionCreated", 1, "x", "p"));
     }

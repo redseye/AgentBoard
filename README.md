@@ -50,7 +50,13 @@ for each task where it stands and what the next step is.
   task's thread, the task shows a "New reply" chip on *To start*, *Active* or *Done* (a waiting task stops waiting, and
   the status stays) until you press "Got it" in its detail panel or mark it done. The first time fetching reads a thread
   the task already had, such a message counts when it is dated after the task was created, so that fetch may flag
-  several older tasks at once.
+  several older tasks at once. When the task has a Mission folder, "Got it" first brings the new mail into it: one Claude
+  call with read-only Gmail tools (about half a minute to a minute) reads the task's threads, and every message that
+  `INFO.TXT` does not hold yet (from anyone, your own replies included) is added at the end of `INFO.TXT` as it was, its
+  attachments saved in the folder, so the agent working the task sees it there. If the mail cannot be added (also when
+  mail is not set up or the Gmail connector is not ready, so the call cannot start), nothing in the folder changes and the
+  chip stays until a later "Got it" works or you mark the task done, which clears it without a call; should a failed step
+  leave something it cannot undo, the message says so. Without a Mission folder, "Got it" only clears the chip.
 - **A Mission box in every detail panel.** *To start*, *Active*, *Done* and *Deleted* show the selected task's Mission folder: its
   path, "Open folder" and the files in it. A mail task without a Mission folder, or whose folder is gone, gets
   "Create Mission folder" instead, in any state: one Claude call with read-only Gmail tools builds the folder for that one
@@ -126,8 +132,9 @@ dotnet test -c Release
 
 Try it on the invented demo data first ([demo/README.md](demo/README.md)). `--dry-run` makes "Open selected" and "Start
 and open" show the command they would run instead of opening anything, and "Move to another group" say where the folder
-would go (they change no task then). "Fetch mail", "Create Mission folder" and "Save day-end record" do not run at all
-in a dry run, so nothing calls Claude Code; everything else, "Start" included, still writes:
+would go (they change no task then). "Fetch mail", "Create Mission folder", "Got it" on a task with a Mission folder and
+"Save day-end record" do not run at all in a dry run, so nothing calls Claude Code; everything else, "Start" included,
+still writes:
 
 ```powershell
 dotnet run --project src\AgentBoard.App -c Release -- --root demo\data --dry-run
@@ -193,10 +200,10 @@ Choose the data folder with two things in mind:
 - **Day-end summaries go through your own Claude Code.** For each recorded session the app hands `claude -p` the session's
   name, folder, title, first and last prompts and the end of the last reply, shortened. That call runs with no tools, no
   MCP servers and no saved session. Like any Claude Code prompt, Claude Code sends this text to Anthropic.
-- **Mail is read in two cases only: "Fetch mail" and "Create Mission folder".** Both go through your own Claude Code and
-  its Gmail connector, read-only. The app allows only the Gmail search and read tools (the step of "Fetch mail" that
-  checks for replies gets only the thread-read tool and asks for metadata only; "Create Mission folder" gets only the
-  read tools), Claude Code's built-in tools are off, nothing can ask for permission, and every Gmail tool that could
+- **Mail is read in three cases only: "Fetch mail", "Create Mission folder", and "Got it" on a new reply of a task with
+  a Mission folder.** All three go through your own Claude Code and its Gmail connector, read-only. The app allows only
+  the Gmail search and read tools (the step of "Fetch mail" that checks for replies gets only the thread-read tool and
+  asks for metadata only; "Create Mission folder" and "Got it" get only the read tools), Claude Code's built-in tools are off, nothing can ask for permission, and every Gmail tool that could
   change the mailbox (send, reply, forward, drafts, labels, spam, trash, attachment download) is on a deny list, which
   holds even if your own settings allow those tools.
 - **These mail calls run with your own Claude Code configuration.** The claude.ai Gmail connector does not load without

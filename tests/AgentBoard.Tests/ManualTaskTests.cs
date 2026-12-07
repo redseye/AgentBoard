@@ -538,7 +538,7 @@ public class BoardActionViewModelTests
         Assert.Empty(runner.Requests);
         Assert.Equal(before, Snapshot());                                    // no record, no task, no Mission folder
         Assert.False(Directory.Exists(Path.Combine(root.Path, "records")));
-        Assert.Contains("“Fetch mail”, “Create Mission folder” and “Save day-end record” do not run", Strings.Load(UiLanguage.English).Get("ui.banner.dryRun"));
+        Assert.Contains("“Fetch mail”, “Create Mission folder”, “Got it” on a task with a Mission folder and “Save day-end record” do not run", Strings.Load(UiLanguage.English).Get("ui.banner.dryRun"));
     }
 
     [Fact]

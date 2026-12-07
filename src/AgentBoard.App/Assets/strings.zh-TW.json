@@ -103,6 +103,13 @@
   "waitingOn": "已將「{0}」標為等待中",
   "waitingOff": "已取消「{0}」的等待",
   "newReplyCleared": "已確認「{0}」的新回信",
+  "newReplyRunning": "正在把新回信補進 Mission 資料夾…",
+  "newReplyAdding": "正在把「{0}」的新回信補進它的 Mission 資料夾（一次 Claude 呼叫，約需半分鐘到一分鐘）…",
+  "newReplyAdded": "已確認「{1}」的新回信，並把 {0} 封信補進它的 Mission 資料夾",
+  "newReplyFiles": "（附件 {0} 個）",
+  "newReplyNothingNew": "已確認「{0}」的新回信；它的 Mission 資料夾已經有所有信件",
+  "newReplyFailed": "沒有把新回信補進 Mission 資料夾，新回信標籤保留：{0}",
+  "newReplyDryRun": "試跑模式不會在有 Mission 資料夾的任務上執行「知道了」：它會用 Claude Code 讀取任務的信件，並把新信件補進 Mission 資料夾。這次沒有變更任何東西。",
   "needSelection": "請先在清單中選一筆任務",
   "browseTitle": "選擇工作資料夾",
   "browseTitleFor": "選擇「{0}」的工作資料夾",
@@ -237,7 +244,9 @@
     "mission-move-no-folder": "這筆任務沒有 Mission 資料夾",
     "mission-move-bad-group": "分組名稱只能用英文字母、數字、_ 和 -（最多 40 字），不能含單號",
     "mission-move-same-group": "它已經在這個分組",
-    "mission-move-session": "這筆任務的工作階段在這個 Mission 資料夾裡工作，搬移後就無法重新開啟那個工作階段"
+    "mission-move-session": "這筆任務的工作階段在這個 Mission 資料夾裡工作，搬移後就無法重新開啟那個工作階段",
+    "mission-no-info": "Mission 資料夾裡的 INFO.TXT 不見了，或不是 UTF-8 文字",
+    "mission-replies-partial": "已寫入的內容沒能全部復原，INFO.TXT 或 Mission 資料夾裡可能留有部分新信件"
   },
   "ui": {
     "mailBlock": {
@@ -283,6 +292,7 @@
       "newReply": "新回信",
       "newReplyAt": "新回信，{0} 收信時發現",
       "gotIt": "知道了",
+      "gotItTip": "取消新回信標籤。任務有 Mission 資料夾時，會先把新信件和附件補進資料夾（INFO.TXT）：會呼叫一次 Claude，約需半分鐘到一分鐘",
       "searchPlaceholder": "搜尋主題、單號、類別、品牌",
       "noMatch": "沒有符合的任務"
     },
@@ -307,7 +317,7 @@
       "settings": "設定"
     },
     "banner": {
-      "dryRun": "試跑模式：「開啟所選」與「開工並開啟」只會顯示將執行的指令，不會開啟任何視窗，也不會變更任務；「移到其他分組」只會說明會怎麼搬移；「收信」、「建立 Mission 資料夾」和「收工記錄」不會執行（它們會呼叫 Claude Code）。其他動作（開工、標為完成、等待中、知道了、刪除、恢復、新增任務、儲存設定）仍會真的執行並寫入資料。"
+      "dryRun": "試跑模式：「開啟所選」與「開工並開啟」只會顯示將執行的指令，不會開啟任何視窗，也不會變更任務；「移到其他分組」只會說明會怎麼搬移；「收信」、「建立 Mission 資料夾」、有 Mission 資料夾的任務按「知道了」和「收工記錄」不會執行（它們會呼叫 Claude Code）。其他動作（開工、標為完成、等待中、沒有 Mission 資料夾的任務按「知道了」、刪除、恢復、新增任務、儲存設定）仍會真的執行並寫入資料。"
     },
     "active": {
       "title": "進行中",

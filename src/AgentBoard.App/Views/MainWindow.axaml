@@ -325,7 +325,7 @@
                           <TextBlock Text="{Binding SelectedActive.NewReplyTip}" Foreground="{DynamicResource AccentTextBrush}"/>
                         </Border>
                         <Button Content="{l:Tr ui.common.gotIt}" Command="{Binding ClearNewReplyCommand}" CommandParameter="{Binding SelectedActive.Task}"
-                                IsEnabled="{Binding CanDoneActive}" IsVisible="{Binding SelectedActive.HasNewReply, FallbackValue=False}"
+                                IsEnabled="{Binding CanDoneActive}" IsVisible="{Binding SelectedActive.HasNewReply, FallbackValue=False}" ToolTip.Tip="{l:Tr ui.common.gotItTip}" ToolTip.ShowOnDisabled="True"
                                 MinHeight="0" Padding="8,1" Margin="0,0,14,4" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeCaption}"/>
                         <TextBlock Classes="caption" Margin="0,1,14,4" VerticalAlignment="Center" Text="{Binding SelectedActive.DateDetail}"
                                    IsVisible="{Binding SelectedActive.HasDateDetail, FallbackValue=False}"/>
@@ -523,7 +523,7 @@
                             <TextBlock Text="{Binding SelectedPending.NewReplyTip}" Foreground="{DynamicResource AccentTextBrush}"/>
                           </Border>
                           <Button Content="{l:Tr ui.common.gotIt}" Command="{Binding ClearNewReplyCommand}" CommandParameter="{Binding SelectedPending.Task}"
-                                  IsEnabled="{Binding CanDonePending}" IsVisible="{Binding SelectedPending.HasNewReply, FallbackValue=False}"
+                                  IsEnabled="{Binding CanDonePending}" IsVisible="{Binding SelectedPending.HasNewReply, FallbackValue=False}" ToolTip.Tip="{l:Tr ui.common.gotItTip}" ToolTip.ShowOnDisabled="True"
                                   MinHeight="0" Padding="8,1" Margin="0,0,14,4" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeCaption}"/>
                           <TextBlock Classes="caption" Margin="0,1,14,4" VerticalAlignment="Center" Text="{Binding SelectedPending.FromFull}"/>
                           <TextBlock Classes="caption" Margin="0,1,0,4" VerticalAlignment="Center" Text="{Binding SelectedPending.DateDetail}"/>
@@ -642,7 +642,7 @@
                           <TextBlock Text="{Binding SelectedDone.NewReplyTip}" Foreground="{DynamicResource AccentTextBrush}"/>
                         </Border>
                         <Button Content="{l:Tr ui.common.gotIt}" Command="{Binding ClearNewReplyCommand}" CommandParameter="{Binding SelectedDone.Task}"
-                                IsEnabled="{Binding CanRestore}" IsVisible="{Binding SelectedDone.HasNewReply, FallbackValue=False}"
+                                IsEnabled="{Binding CanRestore}" IsVisible="{Binding SelectedDone.HasNewReply, FallbackValue=False}" ToolTip.Tip="{l:Tr ui.common.gotItTip}" ToolTip.ShowOnDisabled="True"
                                 MinHeight="0" Padding="8,1" Margin="0,0,14,4" VerticalAlignment="Center" FontSize="{DynamicResource FontSizeCaption}"/>
                         <TextBlock Classes="caption" Margin="0,1,14,4" VerticalAlignment="Center" Text="{Binding SelectedDone.DateDetail}"
                                    IsVisible="{Binding SelectedDone.HasDateDetail, FallbackValue=False}"/>

@@ -22,7 +22,7 @@ public class PromptTemplateTests
     [InlineData("en")]
     public void Every_template_renders_without_leftover_tags_with_and_without_rules(string language)
     {
-        foreach (var file in new[] { "mail-prompt.md", "mission-prompt.md", "summarize-prompt.md" })
+        foreach (var file in new[] { "mail-prompt.md", "mission-prompt.md", "mission-replies-prompt.md", "summarize-prompt.md" })
             foreach (var rules in new[] { Neutral, FromRules() })
             {
                 var text = Render(language, file, rules);

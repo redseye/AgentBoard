@@ -29,7 +29,8 @@ public sealed class MissionInfoLayout(JsonObject json)
 
 /// <summary>
 /// INFO.TXT: a header (ticket, subject, sender, date, thread, site), the task spec the model wrote, the original
-/// messages copied verbatim (a reply's quote of earlier messages may be cut, with a marker), and the attachment list.
+/// messages copied verbatim (a reply's quote of earlier messages may be cut, with a marker), and the attachment list;
+/// later, a section per "Got it" on a new reply with the messages it did not hold yet (<see cref="BuildAdded"/>).
 /// UTF-8 with BOM and CRLF line ends, as Notepad on Windows expects.
 /// </summary>
 public static class MissionInfo
@@ -85,20 +86,69 @@ public static class MissionInfo
         IReadOnlyList<SavedFile> saved, int duplicates, IReadOnlyList<NotSavedFile> notSaved)
     {
         var original = new StringBuilder();
-        for (var i = 0; i < messages.Count; i++)
-        {
-            var m = messages[i];
-            var cut = false;
-            var body = i == 0 ? m.Body.ReplaceLineEndings("\n").TrimEnd() : WithoutQuote(m.Body, out cut);
-            if (cut) body += "\n\n" + layout.Get("quoted");
-            original.Append(Render(layout.Get("message"), new Dictionary<string, string>
-            {
-                ["n"] = (i + 1).ToString(CultureInfo.InvariantCulture), ["from"] = m.From, ["date"] = m.Date, ["subject"] = m.Subject, ["body"] = body,
-            }));
-        }
+        for (var i = 0; i < messages.Count; i++) original.Append(Block(layout, messages[i], i == 0, (i + 1).ToString(CultureInfo.InvariantCulture)));
 
+        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var (k, v) in header) values[k] = v.Length > 0 ? v : layout.Get("empty");
+        values["spec"] = spec.ReplaceLineEndings("\n").Trim();
+        values["original"] = original.ToString().TrimEnd();
+        values["attachments"] = Files(layout, saved, duplicates, notSaved, "none", "duplicates");
+        return Render(layout.Get("layout"), values).ReplaceLineEndings("\r\n");
+    }
+
+    /// <summary>
+    /// The section "Got it" on a new reply appends to INFO.TXT (the layout's "added"): when, the messages INFO.TXT did not hold
+    /// yet, each as <see cref="Build"/> writes one and numbered on from <paramref name="first"/>, and the attachments of those
+    /// messages. A message that opens its thread (<c>Opens</c>) is never cut, as the first one of <see cref="Build"/>. CRLF.
+    /// </summary>
+    public static string BuildAdded(MissionInfoLayout layout, string addedAt, IReadOnlyList<(ThreadMessage Message, bool Opens)> messages, int first,
+        IReadOnlyList<SavedFile> saved, int duplicates, IReadOnlyList<NotSavedFile> notSaved)
+    {
+        var blocks = new StringBuilder();
+        for (var i = 0; i < messages.Count; i++)
+            blocks.Append(Block(layout, messages[i].Message, messages[i].Opens, (first + i).ToString(CultureInfo.InvariantCulture)));
+        return Render(layout.Get("added"), new Dictionary<string, string>
+        {
+            ["addedAt"] = addedAt, ["messages"] = blocks.ToString().TrimEnd(),
+            ["attachments"] = Files(layout, saved, duplicates, notSaved, "addedNone", "addedDuplicates"),
+        }).ReplaceLineEndings("\r\n");
+    }
+
+    /// <summary>
+    /// Whether INFO.TXT (its text, any line ends) already shows a message exactly as <see cref="Build"/> writes it in one of
+    /// <paramref name="layouts"/>, whatever its number: for a Mission folder made before its task recorded which messages
+    /// INFO.TXT holds.
+    /// </summary>
+    public static bool Holds(string info, ThreadMessage message, bool opens, IEnumerable<MissionInfoLayout> layouts)
+    {
+        const string Mark = "\u0001";
+        var text = info.ReplaceLineEndings("\n");
+        foreach (var layout in layouts)
+        {
+            var block = Block(layout, message, opens, Mark).ReplaceLineEndings("\n");
+            var at = block.IndexOf(Mark, StringComparison.Ordinal);
+            if (text.Contains((at < 0 ? block : block[(at + Mark.Length)..]).TrimEnd(), StringComparison.Ordinal)) return true;
+        }
+        return false;
+    }
+
+    /// <summary>One message as INFO.TXT shows it, numbered <paramref name="n"/>; unless it opens its thread, a quote of earlier mail is cut, with the marker.</summary>
+    static string Block(MissionInfoLayout layout, ThreadMessage m, bool opens, string n)
+    {
+        var cut = false;
+        var body = opens ? m.Body.ReplaceLineEndings("\n").TrimEnd() : WithoutQuote(m.Body, out cut);
+        if (cut) body += "\n\n" + layout.Get("quoted");
+        return Render(layout.Get("message"), new Dictionary<string, string>
+        {
+            ["n"] = n, ["from"] = m.From, ["date"] = m.Date, ["subject"] = m.Subject, ["body"] = body,
+        });
+    }
+
+    /// <summary>The attachment list: saved, the same bytes again, not saved (with why); the layout's <paramref name="none"/> text when there are none.</summary>
+    static string Files(MissionInfoLayout layout, IReadOnlyList<SavedFile> saved, int duplicates, IReadOnlyList<NotSavedFile> notSaved, string none, string same)
+    {
         var files = new StringBuilder();
-        if (saved.Count == 0 && notSaved.Count == 0) files.Append(layout.Get("none")).Append('\n');
+        if (saved.Count == 0 && notSaved.Count == 0) files.Append(layout.Get(none)).Append('\n');
         if (saved.Count > 0)
         {
             files.Append(layout.Get("saved")).Append('\n');
@@ -106,20 +156,14 @@ public static class MissionInfo
                 files.Append(Render(layout.Get("savedLine"), new Dictionary<string, string> { ["name"] = f.Name, ["size"] = f.Size.ToString("N0", CultureInfo.InvariantCulture) })).Append('\n');
         }
         if (duplicates > 0)
-            files.Append(Render(layout.Get("duplicates"), new Dictionary<string, string> { ["count"] = duplicates.ToString(CultureInfo.InvariantCulture) })).Append('\n');
+            files.Append(Render(layout.Get(same), new Dictionary<string, string> { ["count"] = duplicates.ToString(CultureInfo.InvariantCulture) })).Append('\n');
         if (notSaved.Count > 0)
         {
             files.Append(layout.Get("notSaved")).Append('\n');
             foreach (var f in notSaved)
                 files.Append(Render(layout.Get("notSavedLine"), new Dictionary<string, string> { ["name"] = f.Name, ["reason"] = layout.Reason(f.Reason) })).Append('\n');
         }
-
-        var values = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-        foreach (var (k, v) in header) values[k] = v.Length > 0 ? v : layout.Get("empty");
-        values["spec"] = spec.ReplaceLineEndings("\n").Trim();
-        values["original"] = original.ToString().TrimEnd();
-        values["attachments"] = files.ToString().TrimEnd();
-        return Render(layout.Get("layout"), values).ReplaceLineEndings("\r\n");
+        return files.ToString().TrimEnd();
     }
 
     /// <summary>Every {{name}} replaced in one pass, so text inserted from mail is never scanned for placeholders again.</summary>
@@ -135,6 +179,42 @@ public static class MissionInfo
     }
 
     static readonly byte[] Utf8Bom = [0xEF, 0xBB, 0xBF];
+
+    /// <summary>The text of an existing INFO.TXT (without its BOM); null when it is missing, cannot be read or is not UTF-8.</summary>
+    public static string? ReadExisting(string path)
+    {
+        try
+        {
+            var bytes = File.ReadAllBytes(path);
+            var bom = bytes.AsSpan().StartsWith(Utf8Bom);
+            return new UTF8Encoding(false, throwOnInvalidBytes: true).GetString(bytes, bom ? 3 : 0, bytes.Length - (bom ? 3 : 0));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException) { return null; }
+    }
+
+    /// <summary>
+    /// Adds <paramref name="text"/> at the end of an existing INFO.TXT as UTF-8; the BOM and everything before stay byte for
+    /// byte. <paramref name="length"/> gets the length it had before anything is written, so the caller can
+    /// <see cref="CutBack"/> after a write that fails part way as well as after a later step that fails.
+    /// </summary>
+    public static void Append(string path, string text, out long length)
+    {
+        using var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read, bufferSize: 0);
+        length = stream.Seek(0, SeekOrigin.End);
+        stream.Write(PmJson.Utf8NoBom.GetBytes(text));
+    }
+
+    /// <summary>Cuts INFO.TXT back to the length <see cref="Append"/> gave; false when it could not.</summary>
+    public static bool CutBack(string path, long length)
+    {
+        try
+        {
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.Read, bufferSize: 0);
+            stream.SetLength(length);
+        }
+        catch (Exception) { return false; }
+        return true;
+    }
 
     /// <summary>
     /// After the folder moved to another site: the one line of INFO.TXT that shows the old site the way <see cref="Build"/>

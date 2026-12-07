@@ -76,6 +76,20 @@ public sealed class PmTask(JsonObject json)
     public string Mission { get => Get("mission"); set => Json["mission"] = value; }
 
     /// <summary>
+    /// The ids of the mail messages INFO.TXT of the Mission folder holds (top-level "missionMessages"): written when the folder
+    /// is made and each time "Got it" on a new reply adds messages to it; null when absent (a folder made before the field).
+    /// </summary>
+    public List<string>? MissionMessages
+    {
+        get => Json["missionMessages"] is JsonArray ids ? PmJson.Strings(ids) : null;
+        set
+        {
+            if (value is null) Json.Remove("missionMessages");
+            else Json["missionMessages"] = PmJson.Array(value);
+        }
+    }
+
+    /// <summary>
     /// The tool a new session of this task starts with, as picked on the board (top-level "startTool"); '' when absent: the
     /// default tool of the settings. Setting '' removes the field.
     /// </summary>
